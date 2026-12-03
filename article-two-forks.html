@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Two Forks: A Replayed Deposit, a Missed Halt, and the Gate That Came Out of It | 9 High Studios</title>
+    <meta name="description" content="A one-week build log across the Block 52 UI, Poker Virtual Machine and chain: 55 merged pull requests, two forks of the main chain, a release gate that refuses to roll out a consensus change without a halt, six engine releases, the time bank, and a pre-flop clock we took back.">
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="Two Forks: A Replayed Deposit, a Missed Halt, and the Gate That Came Out of It">
+    <meta property="og:description" content="The chain stopped twice, for about eleven and a half hours in all. The first fork was someone else's doing and the second was ours, and the rule that should have prevented ours now lives in the release pipeline instead of the runbook.">
+    <meta property="og:image" content="https://ninehighstudios.com/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="canonical" href="https://ninehighstudios.com/article-two-forks.html">
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": "Two Forks: A Replayed Deposit, a Missed Halt, and the Gate That Came Out of It",
+        "description": "A one-week build log across the Block 52 UI, Poker Virtual Machine and chain: 55 merged pull requests, two forks of the main chain, a release gate that refuses to roll out a consensus change without a halt, six engine releases, the time bank, and a pre-flop clock we took back.",
+        "image": "https://ninehighstudios.com/og-image.png",
+        "datePublished": "2026-11-04",
+        "dateModified": "2026-11-04",
+        "url": "https://ninehighstudios.com/article-two-forks.html",
+        "mainEntityOfPage": { "@type": "WebPage", "@id": "https://ninehighstudios.com/article-two-forks.html" },
+        "author": { "@type": "Organization", "name": "9 High Studios", "url": "https://ninehighstudios.com" },
+        "publisher": {
+            "@type": "Organization",
+            "name": "9 High Studios",
+            "logo": { "@type": "ImageObject", "url": "https://ninehighstudios.com/og-image.png" }
+        }
+    }
+    </script>
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#9830;</text></svg>">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --white: #ffffff;
+            --off-white: #fafafa;
+            --light-gray: #f5f5f5;
+            --mid-gray: #e0e0e0;
+            --dark-gray: #333333;
+            --charcoal: #1a1a1a;
+            --red: #c41e3a;
+            --red-dark: #a01830;
+            --red-light: #e63950;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--white);
+            color: var(--charcoal);
+            line-height: 1.6;
+        }
+
+        /* Nav (matches main site) */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 1.5rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--mid-gray);
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--red);
+            text-decoration: none;
+            letter-spacing: 0.05em;
+        }
+
+        .logo span { color: var(--charcoal); font-weight: 300; }
+
+        .nav-links {
+            display: flex;
+            gap: 2.5rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--dark-gray);
+            text-decoration: none;
+            font-size: 0.95rem;
+            transition: color 0.2s;
+        }
+
+        .nav-links a:hover { color: var(--red); }
+
+        /* Mobile Menu */
+        .menu-toggle {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .menu-toggle span {
+            display: block;
+            width: 24px;
+            height: 2px;
+            background: var(--charcoal);
+            transition: all 0.3s ease;
+        }
+
+        .menu-toggle.active span:nth-child(1) {
+            transform: rotate(45deg) translate(5px, 5px);
+        }
+
+        .menu-toggle.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .menu-toggle.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(5px, -5px);
+        }
+
+        /* Article Header */
+        .article-header {
+            padding: 8rem 5% 3rem;
+            max-width: 720px;
+            margin: 0 auto;
+        }
+
+        .section-label {
+            color: var(--red);
+            font-size: 0.85rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            font-weight: 600;
+            display: block;
+            margin-bottom: 1rem;
+        }
+
+        .back-link {
+            display: inline-block;
+            color: var(--red);
+            text-decoration: none;
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+            transition: color 0.2s;
+        }
+
+        .back-link:hover {
+            color: var(--red-dark);
+        }
+
+        .article-header h1 {
+            font-size: clamp(2rem, 5vw, 2.75rem);
+            font-weight: 700;
+            color: var(--charcoal);
+            margin-bottom: 1rem;
+            line-height: 1.25;
+        }
+
+        .article-meta-info {
+            font-size: 0.85rem;
+            color: var(--dark-gray);
+            margin-bottom: 0.75rem;
+        }
+
+        .article-tags {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .article-tag {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            background: var(--light-gray);
+            border: 1px solid var(--mid-gray);
+            border-radius: 3px;
+            font-size: 0.75rem;
+            color: var(--dark-gray);
+        }
+
+        /* Article Body */
+        .article-body {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 0 5% 4rem;
+        }
+
+        .article-body h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--charcoal);
+            margin-top: 3rem;
+            margin-bottom: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--mid-gray);
+        }
+
+        .article-body h2:first-of-type {
+            border-top: none;
+            padding-top: 0;
+        }
+
+        .article-body h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--charcoal);
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .article-body p {
+            color: var(--dark-gray);
+            font-size: 1.05rem;
+            line-height: 1.8;
+            margin-bottom: 1.25rem;
+        }
+
+        .article-body strong {
+            color: var(--charcoal);
+        }
+
+        .article-body a {
+            color: var(--red);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        .article-body .btn-primary {
+            color: var(--white);
+            border-bottom: none;
+        }
+
+        .article-body a:hover {
+            border-bottom-color: var(--red);
+        }
+
+        .article-body ul, .article-body ol {
+            margin-bottom: 1.25rem;
+            padding-left: 1.5rem;
+        }
+
+        .article-body li {
+            color: var(--dark-gray);
+            font-size: 1.05rem;
+            line-height: 1.8;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Lead paragraph */
+        .lead {
+            font-size: 1.2rem !important;
+            color: var(--charcoal) !important;
+            font-weight: 400;
+            border-left: 3px solid var(--red);
+            padding-left: 1.5rem;
+            margin-bottom: 2rem !important;
+            line-height: 1.7 !important;
+        }
+
+        /* Code blocks */
+        .code-block {
+            background: #0d0d0d;
+            border-radius: 8px;
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'SF Mono', 'Consolas', 'Fira Code', monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+            border: 1px solid #333;
+        }
+
+        .code-block code {
+            color: #e0e0e0;
+        }
+
+        .code-comment { color: #6a9955; }
+        .code-keyword { color: var(--red-light); }
+        .code-string { color: #98c379; }
+        .code-number { color: #d19a66; }
+
+        /* Inline code */
+        .article-body code {
+            font-family: 'SF Mono', 'Consolas', 'Fira Code', monospace;
+            background: var(--light-gray);
+            padding: 0.15rem 0.4rem;
+            border-radius: 3px;
+            font-size: 0.9em;
+            color: var(--charcoal);
+        }
+
+        /* Callout / highlight box */
+        .callout {
+            background: var(--light-gray);
+            border-left: 4px solid var(--red);
+            padding: 1.5rem;
+            border-radius: 0 6px 6px 0;
+            margin-bottom: 1.5rem;
+        }
+
+        .callout p {
+            margin-bottom: 0 !important;
+            font-size: 1rem !important;
+        }
+
+        .callout strong {
+            color: var(--charcoal);
+        }
+
+        /* Month marker */
+        .month-tag {
+            display: inline-block;
+            font-size: 0.75rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: var(--red);
+            margin-bottom: 0.35rem;
+        }
+
+        /* Repo pills */
+        .repo-pill {
+            display: inline-block;
+            padding: 0.15rem 0.55rem;
+            background: var(--charcoal);
+            color: var(--white);
+            border-radius: 3px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            margin-right: 0.3rem;
+        }
+
+        /* Stat grid — live production metrics */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin: 2rem 0;
+        }
+        .stat-card {
+            background: var(--light-gray);
+            border: 1px solid var(--mid-gray);
+            border-radius: 6px;
+            padding: 1.5rem 1rem;
+            text-align: center;
+        }
+        .stat-card .stat-number {
+            display: block;
+            font-size: clamp(1.6rem, 4vw, 2.1rem);
+            font-weight: 700;
+            color: var(--red);
+            line-height: 1.1;
+        }
+        .stat-card .stat-label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--dark-gray);
+            margin-top: 0.5rem;
+            line-height: 1.3;
+        }
+        @media (max-width: 640px) {
+            .stat-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        /* Diagram / flow block */
+        .flow-block {
+            background: var(--charcoal);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .flow-block h4 {
+            color: var(--white);
+            font-size: 1rem;
+            margin-bottom: 1.5rem;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .flow-steps {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .flow-step {
+            background: #252525;
+            border: 1px solid #444;
+            border-radius: 6px;
+            padding: 0.75rem 1rem;
+            text-align: center;
+            min-width: 110px;
+        }
+
+        .flow-step strong {
+            display: block;
+            color: var(--white);
+            font-size: 0.8rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .flow-step span {
+            color: rgba(255,255,255,0.6);
+            font-size: 0.7rem;
+        }
+
+        .flow-arrow {
+            color: var(--red);
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        /* Article CTA */
+        .article-cta {
+            background: var(--charcoal);
+            border-radius: 12px;
+            padding: 2.5rem;
+            margin-top: 3rem;
+            text-align: center;
+        }
+
+        .article-cta h3 {
+            color: var(--white) !important;
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+            margin-top: 0 !important;
+        }
+
+        .article-cta p {
+            color: rgba(255,255,255,0.7) !important;
+            font-size: 1rem !important;
+            margin-bottom: 1.5rem !important;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .btn {
+            padding: 1rem 2.5rem;
+            font-size: 1rem;
+            text-decoration: none;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: var(--red);
+            color: var(--white);
+            font-weight: 600;
+        }
+
+        .btn-primary:hover {
+            background: var(--red-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(196, 30, 58, 0.3);
+        }
+
+        /* Footer */
+        footer {
+            padding: 3rem 5%;
+            background: var(--white);
+            border-top: 1px solid var(--mid-gray);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .footer-logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--red);
+        }
+
+        .footer-logo span { color: var(--charcoal); font-weight: 300; }
+
+        .footer-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .footer-links a {
+            color: var(--dark-gray);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.2s;
+        }
+
+        .footer-links a:hover { color: var(--red); }
+
+        .copyright {
+            color: var(--dark-gray);
+            opacity: 0.6;
+            font-size: 0.85rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .menu-toggle {
+                display: flex;
+            }
+
+            .nav-links {
+                position: fixed;
+                top: 0;
+                right: -100%;
+                width: 70%;
+                max-width: 300px;
+                height: 100vh;
+                background: var(--white);
+                flex-direction: column;
+                padding: 5rem 2rem 2rem;
+                gap: 0;
+                box-shadow: -5px 0 30px rgba(0, 0, 0, 0.1);
+                transition: right 0.3s ease;
+            }
+
+            .nav-links.active {
+                right: 0;
+            }
+
+            .nav-links li {
+                border-bottom: 1px solid var(--mid-gray);
+            }
+
+            .nav-links a {
+                display: block;
+                padding: 1rem 0;
+                font-size: 1.1rem;
+            }
+
+            .flow-steps {
+                flex-direction: column;
+            }
+
+            .flow-arrow {
+                transform: rotate(90deg);
+            }
+        }
+
+        @media (max-width: 600px) {
+            .article-header {
+                padding: 7rem 5% 2rem;
+            }
+
+            footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">9 HIGH <span>STUDIOS</span> &#9830;</a>
+        <ul class="nav-links" id="navLinks">
+            <li><a href="index.html#product">Product</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#research">Research</a></li>
+            <li><a href="blog.html" style="color: var(--red);">Blog</a></li>
+            <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+        <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </nav>
+
+    <article>
+        <div class="article-header">
+            <a href="blog.html" class="back-link">&larr; Back to Blog</a>
+            <span class="section-label">Engineering &amp; Build Log</span>
+            <h1>Two Forks: A Replayed Deposit, a Missed Halt, and the Gate That Came Out of It</h1>
+            <div class="article-meta-info">By Nine High Studios &middot; November 2026 &middot; 9 min read</div>
+            <div class="article-tags">
+                <span class="article-tag">Build Log</span>
+                <span class="article-tag">Consensus</span>
+                <span class="article-tag">Security</span>
+                <span class="article-tag">Releases</span>
+            </div>
+        </div>
+
+        <div class="article-body">
+            <p class="lead">The chain stopped twice, for about eleven and a half hours in all. The first fork was someone else's doing and the second was ours, and the rule that should have prevented ours now lives in the release pipeline instead of the runbook. Between <strong>26 October and 1 November 2026</strong> we merged <strong>55 pull requests</strong> across the three Block 52 repositories, adding <strong>30,256 lines</strong> and removing <strong>11,265</strong>. The engine cut <strong>six releases</strong>, the SDK <strong>five</strong> and the chain <strong>thirteen</strong>. The main chain forked on Monday, when one account replayed a single deposit through a flaw in our bridge, and again on Saturday, when we merged a consensus change without a coordinated halt.</p>
+
+            <h2>The scoreboard</h2>
+
+            <div class="stat-grid">
+                <div class="stat-card">
+                    <span class="stat-number">55</span>
+                    <span class="stat-label">Pull requests merged</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">41,521</span>
+                    <span class="stat-label">Lines changed</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">30,256</span>
+                    <span class="stat-label">Lines added</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">11,265</span>
+                    <span class="stat-label">Lines removed</span>
+                </div>
+            </div>
+
+            <p>The three repositories broke down like this:</p>
+
+            <ul>
+                <li><span class="repo-pill">UI</span> The client &mdash; <strong>29 PRs</strong>, 6,943 lines changed (6,201 added, 742 removed).</li>
+                <li><span class="repo-pill">PVM</span> The Poker Virtual Machine &mdash; <strong>13 PRs</strong>, 28,164 lines changed (19,005 added, 9,159 removed).</li>
+                <li><span class="repo-pill">Chain</span> The settlement chain &mdash; <strong>13 PRs</strong>, 6,414 lines changed (5,050 added, 1,364 removed).</li>
+            </ul>
+
+            <p>The honest footnote: <strong>16,192</strong> of the PVM's added lines and <strong>8,753</strong> of its removed lines are the generated multi-table golden corpus. Nearly all of that is one pull request, the 15-second pre-flop clock, which we reverted on 4 November, after the week closed. On the chain, the turn-timeout sweep and its revert cancel out, 695 lines each way. Leave out both and the week added 13,369 lines and removed 1,817.</p>
+
+            <h2>Fork one: a deposit paid 58 times</h2>
+
+            <p><code>MsgMint</code> credited an Ethereum deposit after looking it up on Ethereum. Nothing we ship sent it, because real deposits are credited by the deposit sync, but any account could. It had two flaws. Its duplicate check compared the transaction hash as raw text while Ethereum ignores case, so the same hash with different capitals passed both the lookup and the check. And it made that lookup live during block execution, so each validator's result depended on what its own provider returned at that moment.</p>
+
+            <p>Early on Monday 26 October, Brisbane time, one account used this on a real deposit of 0.41 USDC. Over 87 minutes it sent seven transactions: four single mints, then 3, then 50, then 200. The first six, 57 replays, succeeded on every validator and became agreed history. The seventh needed 200 lookups in one block. One validator's provider returned a rate-limit error on the 33rd, which failed the transaction there, while two others completed all 200. The four validators split two and two on the app hash, and at 06:17 the chain stopped.</p>
+
+            <p>It stayed down for <strong>7 hours 25 minutes</strong>. <code>MsgMint</code> is now refused before any state read or Ethereum call. Every node rolled back one block, so block 753,144 re-executed with the 200-mint transaction rejected everywhere. The 57 earlier replays could not be rolled back without erasing everyone else's play from those hours, so a one-time rule at block 753,145 burned <strong>23.38 USDC</strong> from that account, leaving its real 0.41. That balance had no USDC behind it in the bridge contract, and a withdrawal would have been paid from other players' deposits. The account had sent nothing but those mints, with no withdrawals, transfers or hands played, and no other player's balance changed.</p>
+
+            <p>An audit on 30 October of every place the chain calls Ethereum found one more public message with the same design, <code>MsgProcessDeposit</code>. It had never been sent on the main chain, and it is now refused too. The deposit sync still reads Ethereum during block execution, at a height pinned in state so every validator asks the same question. Taking that out of consensus is still open.</p>
+
+            <h2>Fork two: our merge</h2>
+
+            <p>The turn-timeout sweep fixes a real gap. A stalled table needed somebody to call the clock, so a table with nobody left at it never moved and a sit-and-go's prize pool could stay locked. Multi-table tournaments have to finish with no client connected at all. So validators now apply the engine's timeout to any table ten seconds past its deadline, up to 16 tables per block, oldest first.</p>
+
+            <p>That changes what a validator computes, so it has to ship through a coordinated halt, and its own pull request said so. We merged it at 11:17 Brisbane time on Saturday 31 October without one. The auto-deploy rolled out one validator at a time: one ran the new binary from block 831,029, another from 831,039, and two were still on the old code. The likely mechanism is the sweep's one-time index. Each validator wrote it at a different height, and the chain's state tree hashes in the height each value was written, so the app hashes split even where the contents matched. The chain stalled at block 831,040 at 11:23. A plain revert, and one-block rollbacks on the two nodes that had run the new code, brought it back at 15:29, just over <strong>four hours</strong> later.</p>
+
+            <p>We had written this mistake down before. On 14 October an engine release merged four and a half minutes before its halt was armed, and nothing forked only because no hand-affecting transaction landed in the gap. We added a line to the runbook: confirm every host has stopped before anyone clicks merge. A line in a runbook only works if someone reads it at the moment it matters.</p>
+
+            <h2>The gate</h2>
+
+            <p>So the rule moved into the pipeline, as two checks:</p>
+
+            <ul>
+                <li><strong>On the pull request.</strong> Anything touching the paths that can alter block execution needs exactly one of two labels, <code>halt-required</code> or <code>no-halt-needed</code>.</li>
+                <li><strong>Before the deploy.</strong> A consensus-breaking release deploys only when every validator has the same halt height armed and its process stopped. Otherwise the GitHub release still publishes, nothing deploys, and the job fails with the command to re-run after arming. Recovery deploys onto a stalled chain have an explicit override.</li>
+            </ul>
+
+            <p>Run against real tag ranges with <code>ssh</code> and <code>gh</code> stubbed, the gate blocked the release that forked us. It merged at 16:18 that afternoon. We armed the halt at 16:47, merged the sweep again at 17:00 on engine v1.0.34, and the gate passed and deployed it. It has passed two more releases since the week closed, each behind its own halt.</p>
+
+            <p>The second merge carries tests the first did not: a no-client golden that takes 16 sit-and-gos and 3 cash tables through 1,718 blocks where nobody acts, with every sit-and-go finishing and every entrant placed, and a fuzz target that ran 305,974 swept timeouts with no violations. Engine v1.0.34 fixes what they needed fixed: after hand 1, a hand's first small blind was never on the clock, so one absent player could stall the table.</p>
+
+            <h2>What else the chain was losing</h2>
+
+            <p>The chain stores engine state by decoding it into its own struct and encoding it again, so any field the struct didn't declare was dropped on every action. When a player who had folded topped up mid-hand, the USDC went to escrow and the queued chips were dropped: four top-ups by two players on the main chain, <strong>1.20 USDC</strong>. The fix adds the fields and a test that fails if the chain's copy lacks any field of the engine's state, which caught two more within two days. It stops new losses; returning those funds to the two players is a separate step.</p>
+
+            <p>A contributor also found that the websocket relay, which runs inside the validator process, could panic the whole node if a browser closed its tab at the wrong moment. That is fixed.</p>
+
+            <h2>Six engine releases, five halts</h2>
+
+            <p>Engine v1.0.29 went out during Monday's recovery, and v1.0.30 to v1.0.34 went through five coordinated halts. The rules they changed:</p>
+
+            <ul>
+                <li><strong>The price to call a short big blind is the full big blind.</strong> A big blind all-in for 50 of a 100 blind used to set the call at 50, so the table limped in at half price.</li>
+                <li><strong>A big blind all-in on the ante alone can win its ante back.</strong> It used to be left out of every pot, so aces could lose a whole stack to kings heads-up.</li>
+                <li><strong>A player who sits out owes the blinds they missed</strong>, at cash tables: a dead small blind and a live big blind on return. A player back before any blind has passed them now plays on at no cost.</li>
+                <li><strong>Every hand that reaches a showdown is tabled</strong>, including one that busts, as TDA Rule 16 requires. All-in losers' cards had been staying face down on the main chain.</li>
+                <li><strong>A queued sit-out can't start a one-player hand</strong>, which used to leave a heads-up table stuck.</li>
+                <li><strong>Doubling blinds round</strong> once the big blind reaches 1,000, so level 7 of a 10/20 sit-and-go is 650/1,300 instead of 640/1,280.</li>
+            </ul>
+
+            <h2>The time bank, and the clock we took back</h2>
+
+            <p>Each player now carries a bank from hand to hand: 45 seconds on the first use, 30 on the second, then 5, refilling 5 seconds each time the button reaches them. Tapping the alarm clock on your own pill no longer eats your time: your clock runs to zero, then a fresh countdown runs on the bank.</p>
+
+            <p>The week's largest pull request set the pre-flop clock to 15 seconds. It merged on 1 November, went out as v1.0.35 on 2 November and came back out as v1.0.36 on 4 November, because players reported about seven seconds to act. The clock runs from the block time of the previous action, and a new state only becomes visible 5.5 to 7 seconds after that. Most of the 15 seconds was gone before the player saw the turn.</p>
+
+            <h2>The client</h2>
+
+            <ul>
+                <li><strong>All-in run-outs.</strong> With the next hand queued behind a run-out, the client's backpressure valve clamped every beat to half a second, so the bigger the moment, the faster it played. Tournament run-outs now have protected holds, about 11.8 seconds for a pre-flop all-in, and the auto-deal waits for them. Cash hands keep their speed.</li>
+                <li><strong>The bet slider</strong> moves in 1¢ steps from the legal minimum, and far right is exactly all-in. It used to step in big blinds, which could leave all-in out of reach.</li>
+                <li><strong>Reconnects.</strong> A phone switching between wifi and cellular could leave the table offline on a working socket, hiding the player's turn until a refresh.</li>
+                <li><strong>Seats.</strong> The dealer button sits beside the button seat's bet, and stacks can show in big blinds, with separate switches for cash and tournaments.</li>
+            </ul>
+
+            <p>Twelve of the client's 29 pull requests came from two contributors, and one of them also wrote three of the engine's 13.</p>
+
+            <p>The lesson of the gate turned up here at smaller stakes. Coding agents kept opening client pull requests with hand-written null and length checks, despite a rule against them in the repository's instructions. A CI job now fails any pull request that adds one.</p>
+
+            <h2>Where that leaves it</h2>
+
+            <p>The message that let one deposit be paid 58 times is gone, and so is the other of its kind. A consensus change can no longer reach a running validator set just by being merged. Validators now time out tables with nobody at them, which multi-table tournaments need before they can run on the chain. Registration and the tournament host are next, and they go through the gate like everything else.</p>
+
+            <div class="article-cta">
+                <h3>Want to build a poker platform?</h3>
+                <p>We build provably fair, real-money poker where every hand is shuffled by verifiable randomness and settled on a public blockchain. We'd love to hear about your project.</p>
+                <a href="contact.html" class="btn btn-primary">Get in Touch</a>
+            </div>
+
+        </div>
+    </article>
+
+    <footer>
+        <div class="footer-logo">9 HIGH <span>STUDIOS</span> &#9830;</div>
+        <ul class="footer-links">
+            <li><a href="index.html#product">Product</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#research">Research</a></li>
+            <li><a href="blog.html">Blog</a></li>
+            <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+        <span class="copyright">&copy; <span id="year"></span> 9 High Studios. All rights reserved.</span>
+    </footer>
+
+    <script>
+        // Dynamic year
+        document.getElementById('year').textContent = new Date().getFullYear();
+
+        // Mobile menu toggle
+        const menuToggle = document.getElementById('menuToggle');
+        const navLinks = document.getElementById('navLinks');
+
+        menuToggle.addEventListener('click', () => {
+            menuToggle.classList.toggle('active');
+            navLinks.classList.toggle('active');
+        });
+
+        navLinks.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => {
+                menuToggle.classList.remove('active');
+                navLinks.classList.remove('active');
+            });
+        });
+    </script>
+</body>
+</html>

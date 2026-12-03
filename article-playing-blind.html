@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Playing Blind: A Black Table, Face-Down Cards and Seven Seconds to Act | 9 High Studios</title>
+    <meta name="description" content="A one-week build log across the Block 52 UI, Poker Virtual Machine and chain: 25 merged pull requests, three fixes for players acting on a table they couldn't see, side pots end to end, tournaments that wait for their start time, and deposits credited with no database.">
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="Playing Blind: A Black Table, Face-Down Cards and Seven Seconds to Act">
+    <meta property="og:description" content="Three different bugs had the same effect: a player still had live betting buttons but couldn't see the hand. We fixed all three, and side pots finally reached the felt.">
+    <meta property="og:image" content="https://ninehighstudios.com/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="canonical" href="https://ninehighstudios.com/article-playing-blind.html">
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": "Playing Blind: A Black Table, Face-Down Cards and Seven Seconds to Act",
+        "description": "A one-week build log across the Block 52 UI, Poker Virtual Machine and chain: 25 merged pull requests, three fixes for players acting on a table they couldn't see, side pots end to end, tournaments that wait for their start time, and deposits credited with no database.",
+        "image": "https://ninehighstudios.com/og-image.png",
+        "datePublished": "2026-11-15",
+        "dateModified": "2026-11-15",
+        "url": "https://ninehighstudios.com/article-playing-blind.html",
+        "mainEntityOfPage": { "@type": "WebPage", "@id": "https://ninehighstudios.com/article-playing-blind.html" },
+        "author": { "@type": "Organization", "name": "9 High Studios", "url": "https://ninehighstudios.com" },
+        "publisher": {
+            "@type": "Organization",
+            "name": "9 High Studios",
+            "logo": { "@type": "ImageObject", "url": "https://ninehighstudios.com/og-image.png" }
+        }
+    }
+    </script>
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#9830;</text></svg>">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --white: #ffffff;
+            --off-white: #fafafa;
+            --light-gray: #f5f5f5;
+            --mid-gray: #e0e0e0;
+            --dark-gray: #333333;
+            --charcoal: #1a1a1a;
+            --red: #c41e3a;
+            --red-dark: #a01830;
+            --red-light: #e63950;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--white);
+            color: var(--charcoal);
+            line-height: 1.6;
+        }
+
+        /* Nav (matches main site) */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 1.5rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--mid-gray);
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--red);
+            text-decoration: none;
+            letter-spacing: 0.05em;
+        }
+
+        .logo span { color: var(--charcoal); font-weight: 300; }
+
+        .nav-links {
+            display: flex;
+            gap: 2.5rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--dark-gray);
+            text-decoration: none;
+            font-size: 0.95rem;
+            transition: color 0.2s;
+        }
+
+        .nav-links a:hover { color: var(--red); }
+
+        /* Mobile Menu */
+        .menu-toggle {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .menu-toggle span {
+            display: block;
+            width: 24px;
+            height: 2px;
+            background: var(--charcoal);
+            transition: all 0.3s ease;
+        }
+
+        .menu-toggle.active span:nth-child(1) {
+            transform: rotate(45deg) translate(5px, 5px);
+        }
+
+        .menu-toggle.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .menu-toggle.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(5px, -5px);
+        }
+
+        /* Article Header */
+        .article-header {
+            padding: 8rem 5% 3rem;
+            max-width: 720px;
+            margin: 0 auto;
+        }
+
+        .section-label {
+            color: var(--red);
+            font-size: 0.85rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            font-weight: 600;
+            display: block;
+            margin-bottom: 1rem;
+        }
+
+        .back-link {
+            display: inline-block;
+            color: var(--red);
+            text-decoration: none;
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+            transition: color 0.2s;
+        }
+
+        .back-link:hover {
+            color: var(--red-dark);
+        }
+
+        .article-header h1 {
+            font-size: clamp(2rem, 5vw, 2.75rem);
+            font-weight: 700;
+            color: var(--charcoal);
+            margin-bottom: 1rem;
+            line-height: 1.25;
+        }
+
+        .article-meta-info {
+            font-size: 0.85rem;
+            color: var(--dark-gray);
+            margin-bottom: 0.75rem;
+        }
+
+        .article-tags {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .article-tag {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            background: var(--light-gray);
+            border: 1px solid var(--mid-gray);
+            border-radius: 3px;
+            font-size: 0.75rem;
+            color: var(--dark-gray);
+        }
+
+        /* Article Body */
+        .article-body {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 0 5% 4rem;
+        }
+
+        .article-body h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--charcoal);
+            margin-top: 3rem;
+            margin-bottom: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--mid-gray);
+        }
+
+        .article-body h2:first-of-type {
+            border-top: none;
+            padding-top: 0;
+        }
+
+        .article-body h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--charcoal);
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .article-body p {
+            color: var(--dark-gray);
+            font-size: 1.05rem;
+            line-height: 1.8;
+            margin-bottom: 1.25rem;
+        }
+
+        .article-body strong {
+            color: var(--charcoal);
+        }
+
+        .article-body a {
+            color: var(--red);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        .article-body .btn-primary {
+            color: var(--white);
+            border-bottom: none;
+        }
+
+        .article-body a:hover {
+            border-bottom-color: var(--red);
+        }
+
+        .article-body ul, .article-body ol {
+            margin-bottom: 1.25rem;
+            padding-left: 1.5rem;
+        }
+
+        .article-body li {
+            color: var(--dark-gray);
+            font-size: 1.05rem;
+            line-height: 1.8;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Lead paragraph */
+        .lead {
+            font-size: 1.2rem !important;
+            color: var(--charcoal) !important;
+            font-weight: 400;
+            border-left: 3px solid var(--red);
+            padding-left: 1.5rem;
+            margin-bottom: 2rem !important;
+            line-height: 1.7 !important;
+        }
+
+        /* Code blocks */
+        .code-block {
+            background: #0d0d0d;
+            border-radius: 8px;
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'SF Mono', 'Consolas', 'Fira Code', monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+            border: 1px solid #333;
+        }
+
+        .code-block code {
+            color: #e0e0e0;
+        }
+
+        .code-comment { color: #6a9955; }
+        .code-keyword { color: var(--red-light); }
+        .code-string { color: #98c379; }
+        .code-number { color: #d19a66; }
+
+        /* Inline code */
+        .article-body code {
+            font-family: 'SF Mono', 'Consolas', 'Fira Code', monospace;
+            background: var(--light-gray);
+            padding: 0.15rem 0.4rem;
+            border-radius: 3px;
+            font-size: 0.9em;
+            color: var(--charcoal);
+        }
+
+        /* Callout / highlight box */
+        .callout {
+            background: var(--light-gray);
+            border-left: 4px solid var(--red);
+            padding: 1.5rem;
+            border-radius: 0 6px 6px 0;
+            margin-bottom: 1.5rem;
+        }
+
+        .callout p {
+            margin-bottom: 0 !important;
+            font-size: 1rem !important;
+        }
+
+        .callout strong {
+            color: var(--charcoal);
+        }
+
+        /* Month marker */
+        .month-tag {
+            display: inline-block;
+            font-size: 0.75rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: var(--red);
+            margin-bottom: 0.35rem;
+        }
+
+        /* Repo pills */
+        .repo-pill {
+            display: inline-block;
+            padding: 0.15rem 0.55rem;
+            background: var(--charcoal);
+            color: var(--white);
+            border-radius: 3px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            margin-right: 0.3rem;
+        }
+
+        /* Stat grid — live production metrics */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin: 2rem 0;
+        }
+        .stat-card {
+            background: var(--light-gray);
+            border: 1px solid var(--mid-gray);
+            border-radius: 6px;
+            padding: 1.5rem 1rem;
+            text-align: center;
+        }
+        .stat-card .stat-number {
+            display: block;
+            font-size: clamp(1.6rem, 4vw, 2.1rem);
+            font-weight: 700;
+            color: var(--red);
+            line-height: 1.1;
+        }
+        .stat-card .stat-label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--dark-gray);
+            margin-top: 0.5rem;
+            line-height: 1.3;
+        }
+        @media (max-width: 640px) {
+            .stat-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        /* Diagram / flow block */
+        .flow-block {
+            background: var(--charcoal);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .flow-block h4 {
+            color: var(--white);
+            font-size: 1rem;
+            margin-bottom: 1.5rem;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .flow-steps {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .flow-step {
+            background: #252525;
+            border: 1px solid #444;
+            border-radius: 6px;
+            padding: 0.75rem 1rem;
+            text-align: center;
+            min-width: 110px;
+        }
+
+        .flow-step strong {
+            display: block;
+            color: var(--white);
+            font-size: 0.8rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .flow-step span {
+            color: rgba(255,255,255,0.6);
+            font-size: 0.7rem;
+        }
+
+        .flow-arrow {
+            color: var(--red);
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        /* Article CTA */
+        .article-cta {
+            background: var(--charcoal);
+            border-radius: 12px;
+            padding: 2.5rem;
+            margin-top: 3rem;
+            text-align: center;
+        }
+
+        .article-cta h3 {
+            color: var(--white) !important;
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+            margin-top: 0 !important;
+        }
+
+        .article-cta p {
+            color: rgba(255,255,255,0.7) !important;
+            font-size: 1rem !important;
+            margin-bottom: 1.5rem !important;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .btn {
+            padding: 1rem 2.5rem;
+            font-size: 1rem;
+            text-decoration: none;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: var(--red);
+            color: var(--white);
+            font-weight: 600;
+        }
+
+        .btn-primary:hover {
+            background: var(--red-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(196, 30, 58, 0.3);
+        }
+
+        /* Footer */
+        footer {
+            padding: 3rem 5%;
+            background: var(--white);
+            border-top: 1px solid var(--mid-gray);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .footer-logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--red);
+        }
+
+        .footer-logo span { color: var(--charcoal); font-weight: 300; }
+
+        .footer-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .footer-links a {
+            color: var(--dark-gray);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.2s;
+        }
+
+        .footer-links a:hover { color: var(--red); }
+
+        .copyright {
+            color: var(--dark-gray);
+            opacity: 0.6;
+            font-size: 0.85rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .menu-toggle {
+                display: flex;
+            }
+
+            .nav-links {
+                position: fixed;
+                top: 0;
+                right: -100%;
+                width: 70%;
+                max-width: 300px;
+                height: 100vh;
+                background: var(--white);
+                flex-direction: column;
+                padding: 5rem 2rem 2rem;
+                gap: 0;
+                box-shadow: -5px 0 30px rgba(0, 0, 0, 0.1);
+                transition: right 0.3s ease;
+            }
+
+            .nav-links.active {
+                right: 0;
+            }
+
+            .nav-links li {
+                border-bottom: 1px solid var(--mid-gray);
+            }
+
+            .nav-links a {
+                display: block;
+                padding: 1rem 0;
+                font-size: 1.1rem;
+            }
+
+            .flow-steps {
+                flex-direction: column;
+            }
+
+            .flow-arrow {
+                transform: rotate(90deg);
+            }
+        }
+
+        @media (max-width: 600px) {
+            .article-header {
+                padding: 7rem 5% 2rem;
+            }
+
+            footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">9 HIGH <span>STUDIOS</span> &#9830;</a>
+        <ul class="nav-links" id="navLinks">
+            <li><a href="index.html#product">Product</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#research">Research</a></li>
+            <li><a href="blog.html" style="color: var(--red);">Blog</a></li>
+            <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+        <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </nav>
+
+    <article>
+        <div class="article-header">
+            <a href="blog.html" class="back-link">&larr; Back to Blog</a>
+            <span class="section-label">Engineering &amp; Build Log</span>
+            <h1>Playing Blind: A Black Table, Face-Down Cards and Seven Seconds to Act</h1>
+            <div class="article-meta-info">By Nine High Studios &middot; November 2026 &middot; 6 min read</div>
+            <div class="article-tags">
+                <span class="article-tag">Build Log</span>
+                <span class="article-tag">Reliability</span>
+                <span class="article-tag">Tournaments</span>
+                <span class="article-tag">Side Pots</span>
+            </div>
+        </div>
+
+        <div class="article-body">
+            <p class="lead">Three different bugs had the same effect: a player still had live betting buttons but couldn't see the hand. We fixed all three, and side pots finally reached the felt. Between <strong>2 and 8 November 2026</strong> we merged <strong>25 pull requests</strong> across the three Block 52 repositories, adding <strong>24,472 lines</strong> and removing <strong>23,677</strong>. The engine cut <strong>three releases</strong> and the SDK <strong>two</strong>. The chain cut <strong>three</strong>, and every one of them needed a coordinated halt.</p>
+
+            <h2>The scoreboard</h2>
+
+            <div class="stat-grid">
+                <div class="stat-card">
+                    <span class="stat-number">25</span>
+                    <span class="stat-label">Pull requests merged</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">48,149</span>
+                    <span class="stat-label">Lines changed</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">24,472</span>
+                    <span class="stat-label">Lines added</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">23,677</span>
+                    <span class="stat-label">Lines removed</span>
+                </div>
+            </div>
+
+            <p>The three repositories broke down like this:</p>
+
+            <ul>
+                <li><span class="repo-pill">UI</span> The client &mdash; <strong>14 PRs</strong>, 3,547 lines changed (3,119 added, 428 removed).</li>
+                <li><span class="repo-pill">PVM</span> The Poker Virtual Machine &mdash; <strong>8 PRs</strong>, 37,171 lines changed (17,572 added, 19,599 removed).</li>
+                <li><span class="repo-pill">Chain</span> The settlement chain &mdash; <strong>3 PRs</strong>, 7,431 lines changed (3,781 added, 3,650 removed).</li>
+            </ul>
+
+            <p>A note on those numbers: <strong>12,218</strong> of the PVM's added lines and <strong>19,177</strong> of its removed lines are the generated multi-table golden corpus, and most of the removals come from one revert. The chain's turn-sweep golden file changed by 3,460 lines in each direction, and a newly committed lockfile adds another 1,373. Without those generated files, the week added 7,421 lines and removed 1,040.</p>
+
+            <h2>Three ways to act without seeing the table</h2>
+
+            <p><strong>The black table.</strong> Players on Texas HODL, the white-label build of our client, reported the table going fully black mid-hand on MacBooks while their clicks still registered. That is what happens when the browser's GPU process resets: nothing gets painted, but the page keeps accepting input. We measured the table at about 795 MB of GPU memory at MacBook resolution. Most of it went to an animated background layer sixteen viewports in size, a shimmer, and a full-screen blur. The background is now static, the shimmer is half its old width and the blur is gone, which brings the table down to roughly 480&ndash;540 MB. A blind-click guard sits on top of that. When frames stop for more than 300 ms while timers are still running, nothing is being painted, so the table swallows clicks and shows a toast. Against real GPU crashes, it blocked every click from 300 ms into the outage until painting resumed.</p>
+
+            <p><strong>Face-down cards after an hour.</strong> A table socket signed its query credentials once, and the chain refuses a timestamp more than an hour from block time. After that, the relay quietly fell back to the public state with every hole card masked. So an hour into a session, players saw their own cards face down while the betting buttons stayed live. Our hole-card watchdog missed it because it counted cards, and <code>["X","X"]</code> is still two cards. The client now re-signs on the same socket at 30 minutes, when a tab returns with a signature that is due, and whenever its own cards arrive masked. We reproduced the bug on a devnet with a shifted clock but haven't confirmed it in the production relay logs yet.</p>
+
+            <p><strong>Seven seconds to act.</strong> Last week's 15-second pre-flop clock ran from the block time of the previous action. A new state only becomes visible 5.5&ndash;7 seconds after that, so players were getting about seven seconds. On top of that, the client kept its own copy of the 15 seconds, so a player's own browser folded them while the chain would have waited. We reverted both halves: the engine in v1.0.36, which shipped behind a halt, and the client's countdown in the same week. Every street now uses the table's full timeout again.</p>
+
+            <h2>Side pots, end to end</h2>
+
+            <p>The showdown always split and paid side pots correctly, then threw away the breakdown, so the client could only ever draw one pot. Engine v1.0.35 now reports the main pot followed by each side pot, which seats are eligible for each, and which pot each winner took. Across 10,000 PHH reference hands, the payouts didn't change.</p>
+
+            <p>Last week we found the chain silently dropping engine fields its own struct didn't declare. This time the chain added the new fields explicitly when it pinned v1.0.35, and the parity test from that fix guards them. The client now shows Main Pot and Side Pot pills once there is more than one pot, and the winner banner lists each pot separately.</p>
+
+            <h2>Tournaments start when they say they will</h2>
+
+            <p>The client created a scheduled tournament as a sit-and-go with a start time, because the chain refused the <code>tournament</code> format. On mainnet, <strong>6 of the 33</strong> scheduled tables that had started dealt before their start time, all with nine of nine seats filled, the earliest by 9 minutes 51 seconds. The chain now accepts <code>tournament</code> only with a future start time and always holds a full table until then, and a sit-and-go refuses a start time.</p>
+
+            <p>The chain change itself was originally meant to ship with no engine change. A real devnet run proved that wrong: a full tournament still dealt 2 minutes 17 seconds early, because the hold covered players joining but not players sitting in. Engine v1.0.37 fixes that, and the same chain pull request caught a tournament losing its creator's entry fee before it reached mainnet. The client's read side shipped first, then the halt and chain release, then the create forms and SDK 1.24.0.</p>
+
+            <p>The engine also now places players who bust on the same hand by start-of-hand stack, following TDA Rule 22 and WSOP Rule 126(b). Until now it went by seat order, which put 2nd and 3rd the wrong way round in a tournament on 7 November, worth <strong>$4.32 and $2.88</strong>. That result is already settled on chain. The fix changes what the chain settles, so it ships with the next engine release, behind a halt.</p>
+
+            <h2>Deposits without a database</h2>
+
+            <p>The NOWPayments bridge is moving to a stateless TypeScript function that keeps no database. The chain serves as the ledger: each bridge transaction carries the payment ID in its calldata, and before paying, the function checks the chain for an earlier credit. A security review found six problems before the cutover, and all are fixed. The most important was that two creditors could each pick a nonce at send time and both get mined. The nonce is now pinned at the first check. The others: the function holds off for five blocks after any hot-wallet send, refuses payments it didn't create, commits its dependency lockfile, keeps the RPC key out of error responses, and treats a missing settled amount as still owed.</p>
+
+            <h2>The smaller things</h2>
+
+            <ul>
+                <li><strong><code>/awards</code></strong> puts the Nit, the Station and the Maniac table from our October article live in the explorer, with seven awards and registered NFT avatars. Biggest winner and loser are left out, because the indexer doesn't yet count sit-and-go payouts.</li>
+                <li><strong>Guards.</strong> The last of the hand-written <code>typeof</code> checks are now type guards, and CI flags any new ones. One refactor briefly broke the build on main; the live site was unaffected.</li>
+                <li>The <strong>time bank clock</strong> moved to the left of the seat number, where an NFT avatar no longer covers it.</li>
+            </ul>
+
+            <p>Two outside contributors wrote 4 of the client's 14 pull requests, and one of them also wrote one of the engine's 8.</p>
+
+            <h2>Where that leaves it</h2>
+
+            <p>The three ways a player could end up acting on a hand they couldn't see are closed. Tournaments wait for their start time, and side pots show on the table. The same-hand bust fix and the NOWPayments cutover come next, and both go through the gate.</p>
+
+            <div class="article-cta">
+                <h3>Want to build a poker platform?</h3>
+                <p>We build provably fair, real-money poker where every hand is shuffled by verifiable randomness and settled on a public blockchain. We'd love to hear about your project.</p>
+                <a href="contact.html" class="btn btn-primary">Get in Touch</a>
+            </div>
+
+        </div>
+    </article>
+
+    <footer>
+        <div class="footer-logo">9 HIGH <span>STUDIOS</span> &#9830;</div>
+        <ul class="footer-links">
+            <li><a href="index.html#product">Product</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#research">Research</a></li>
+            <li><a href="blog.html">Blog</a></li>
+            <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+        <span class="copyright">&copy; <span id="year"></span> 9 High Studios. All rights reserved.</span>
+    </footer>
+
+    <script>
+        // Dynamic year
+        document.getElementById('year').textContent = new Date().getFullYear();
+
+        // Mobile menu toggle
+        const menuToggle = document.getElementById('menuToggle');
+        const navLinks = document.getElementById('navLinks');
+
+        menuToggle.addEventListener('click', () => {
+            menuToggle.classList.toggle('active');
+            navLinks.classList.toggle('active');
+        });
+
+        navLinks.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => {
+                menuToggle.classList.remove('active');
+                navLinks.classList.remove('active');
+            });
+        });
+    </script>
+</body>
+</html>

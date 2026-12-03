@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ninehighstudios.com/sitemap.xml
+
+# Admin/internal pages
+Disallow: /reddit-plan.html

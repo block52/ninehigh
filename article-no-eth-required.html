@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>No ETH Required: Gasless USDC Deposits Take Shape | 9 High Studios</title>
+    <meta name="description" content="A one-week build log across the Block 52 UI, Poker Virtual Machine and chain: 13 merged pull requests, a gasless USDC deposit contract and relayer, late registration for multi-table tournaments, antes on the create form, and signed release binaries for the chain.">
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="No ETH Required: Gasless USDC Deposits Take Shape">
+    <meta property="og:description" content="A contract, a relayer and a live function so a player can deposit USDC without holding ETH, plus late registration for multi-table tournaments and antes on the create form.">
+    <meta property="og:image" content="https://ninehighstudios.com/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="canonical" href="https://ninehighstudios.com/article-no-eth-required.html">
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": "No ETH Required: Gasless USDC Deposits Take Shape",
+        "description": "A one-week build log across the Block 52 UI, Poker Virtual Machine and chain: 13 merged pull requests, a gasless USDC deposit contract and relayer, late registration for multi-table tournaments, antes on the create form, and signed release binaries for the chain.",
+        "image": "https://ninehighstudios.com/og-image.png",
+        "datePublished": "2026-11-23",
+        "dateModified": "2026-11-23",
+        "url": "https://ninehighstudios.com/article-no-eth-required.html",
+        "mainEntityOfPage": { "@type": "WebPage", "@id": "https://ninehighstudios.com/article-no-eth-required.html" },
+        "author": { "@type": "Organization", "name": "9 High Studios", "url": "https://ninehighstudios.com" },
+        "publisher": {
+            "@type": "Organization",
+            "name": "9 High Studios",
+            "logo": { "@type": "ImageObject", "url": "https://ninehighstudios.com/og-image.png" }
+        }
+    }
+    </script>
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#9830;</text></svg>">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --white: #ffffff;
+            --off-white: #fafafa;
+            --light-gray: #f5f5f5;
+            --mid-gray: #e0e0e0;
+            --dark-gray: #333333;
+            --charcoal: #1a1a1a;
+            --red: #c41e3a;
+            --red-dark: #a01830;
+            --red-light: #e63950;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--white);
+            color: var(--charcoal);
+            line-height: 1.6;
+        }
+
+        /* Nav (matches main site) */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 1.5rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--mid-gray);
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--red);
+            text-decoration: none;
+            letter-spacing: 0.05em;
+        }
+
+        .logo span { color: var(--charcoal); font-weight: 300; }
+
+        .nav-links {
+            display: flex;
+            gap: 2.5rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--dark-gray);
+            text-decoration: none;
+            font-size: 0.95rem;
+            transition: color 0.2s;
+        }
+
+        .nav-links a:hover { color: var(--red); }
+
+        /* Mobile Menu */
+        .menu-toggle {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .menu-toggle span {
+            display: block;
+            width: 24px;
+            height: 2px;
+            background: var(--charcoal);
+            transition: all 0.3s ease;
+        }
+
+        .menu-toggle.active span:nth-child(1) {
+            transform: rotate(45deg) translate(5px, 5px);
+        }
+
+        .menu-toggle.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .menu-toggle.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(5px, -5px);
+        }
+
+        /* Article Header */
+        .article-header {
+            padding: 8rem 5% 3rem;
+            max-width: 720px;
+            margin: 0 auto;
+        }
+
+        .section-label {
+            color: var(--red);
+            font-size: 0.85rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            font-weight: 600;
+            display: block;
+            margin-bottom: 1rem;
+        }
+
+        .back-link {
+            display: inline-block;
+            color: var(--red);
+            text-decoration: none;
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+            transition: color 0.2s;
+        }
+
+        .back-link:hover {
+            color: var(--red-dark);
+        }
+
+        .article-header h1 {
+            font-size: clamp(2rem, 5vw, 2.75rem);
+            font-weight: 700;
+            color: var(--charcoal);
+            margin-bottom: 1rem;
+            line-height: 1.25;
+        }
+
+        .article-meta-info {
+            font-size: 0.85rem;
+            color: var(--dark-gray);
+            margin-bottom: 0.75rem;
+        }
+
+        .article-tags {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .article-tag {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            background: var(--light-gray);
+            border: 1px solid var(--mid-gray);
+            border-radius: 3px;
+            font-size: 0.75rem;
+            color: var(--dark-gray);
+        }
+
+        /* Article Body */
+        .article-body {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 0 5% 4rem;
+        }
+
+        .article-body h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--charcoal);
+            margin-top: 3rem;
+            margin-bottom: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--mid-gray);
+        }
+
+        .article-body h2:first-of-type {
+            border-top: none;
+            padding-top: 0;
+        }
+
+        .article-body h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--charcoal);
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .article-body p {
+            color: var(--dark-gray);
+            font-size: 1.05rem;
+            line-height: 1.8;
+            margin-bottom: 1.25rem;
+        }
+
+        .article-body strong {
+            color: var(--charcoal);
+        }
+
+        .article-body a {
+            color: var(--red);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        .article-body .btn-primary {
+            color: var(--white);
+            border-bottom: none;
+        }
+
+        .article-body a:hover {
+            border-bottom-color: var(--red);
+        }
+
+        .article-body ul, .article-body ol {
+            margin-bottom: 1.25rem;
+            padding-left: 1.5rem;
+        }
+
+        .article-body li {
+            color: var(--dark-gray);
+            font-size: 1.05rem;
+            line-height: 1.8;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Lead paragraph */
+        .lead {
+            font-size: 1.2rem !important;
+            color: var(--charcoal) !important;
+            font-weight: 400;
+            border-left: 3px solid var(--red);
+            padding-left: 1.5rem;
+            margin-bottom: 2rem !important;
+            line-height: 1.7 !important;
+        }
+
+        /* Code blocks */
+        .code-block {
+            background: #0d0d0d;
+            border-radius: 8px;
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'SF Mono', 'Consolas', 'Fira Code', monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+            border: 1px solid #333;
+        }
+
+        .code-block code {
+            color: #e0e0e0;
+        }
+
+        .code-comment { color: #6a9955; }
+        .code-keyword { color: var(--red-light); }
+        .code-string { color: #98c379; }
+        .code-number { color: #d19a66; }
+
+        /* Inline code */
+        .article-body code {
+            font-family: 'SF Mono', 'Consolas', 'Fira Code', monospace;
+            background: var(--light-gray);
+            padding: 0.15rem 0.4rem;
+            border-radius: 3px;
+            font-size: 0.9em;
+            color: var(--charcoal);
+        }
+
+        /* Callout / highlight box */
+        .callout {
+            background: var(--light-gray);
+            border-left: 4px solid var(--red);
+            padding: 1.5rem;
+            border-radius: 0 6px 6px 0;
+            margin-bottom: 1.5rem;
+        }
+
+        .callout p {
+            margin-bottom: 0 !important;
+            font-size: 1rem !important;
+        }
+
+        .callout strong {
+            color: var(--charcoal);
+        }
+
+        /* Month marker */
+        .month-tag {
+            display: inline-block;
+            font-size: 0.75rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: var(--red);
+            margin-bottom: 0.35rem;
+        }
+
+        /* Repo pills */
+        .repo-pill {
+            display: inline-block;
+            padding: 0.15rem 0.55rem;
+            background: var(--charcoal);
+            color: var(--white);
+            border-radius: 3px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            margin-right: 0.3rem;
+        }
+
+        /* Stat grid — live production metrics */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin: 2rem 0;
+        }
+        .stat-card {
+            background: var(--light-gray);
+            border: 1px solid var(--mid-gray);
+            border-radius: 6px;
+            padding: 1.5rem 1rem;
+            text-align: center;
+        }
+        .stat-card .stat-number {
+            display: block;
+            font-size: clamp(1.6rem, 4vw, 2.1rem);
+            font-weight: 700;
+            color: var(--red);
+            line-height: 1.1;
+        }
+        .stat-card .stat-label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--dark-gray);
+            margin-top: 0.5rem;
+            line-height: 1.3;
+        }
+        @media (max-width: 640px) {
+            .stat-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        /* Diagram / flow block */
+        .flow-block {
+            background: var(--charcoal);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .flow-block h4 {
+            color: var(--white);
+            font-size: 1rem;
+            margin-bottom: 1.5rem;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .flow-steps {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .flow-step {
+            background: #252525;
+            border: 1px solid #444;
+            border-radius: 6px;
+            padding: 0.75rem 1rem;
+            text-align: center;
+            min-width: 110px;
+        }
+
+        .flow-step strong {
+            display: block;
+            color: var(--white);
+            font-size: 0.8rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .flow-step span {
+            color: rgba(255,255,255,0.6);
+            font-size: 0.7rem;
+        }
+
+        .flow-arrow {
+            color: var(--red);
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        /* Article CTA */
+        .article-cta {
+            background: var(--charcoal);
+            border-radius: 12px;
+            padding: 2.5rem;
+            margin-top: 3rem;
+            text-align: center;
+        }
+
+        .article-cta h3 {
+            color: var(--white) !important;
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+            margin-top: 0 !important;
+        }
+
+        .article-cta p {
+            color: rgba(255,255,255,0.7) !important;
+            font-size: 1rem !important;
+            margin-bottom: 1.5rem !important;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .btn {
+            padding: 1rem 2.5rem;
+            font-size: 1rem;
+            text-decoration: none;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: var(--red);
+            color: var(--white);
+            font-weight: 600;
+        }
+
+        .btn-primary:hover {
+            background: var(--red-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(196, 30, 58, 0.3);
+        }
+
+        /* Footer */
+        footer {
+            padding: 3rem 5%;
+            background: var(--white);
+            border-top: 1px solid var(--mid-gray);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .footer-logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--red);
+        }
+
+        .footer-logo span { color: var(--charcoal); font-weight: 300; }
+
+        .footer-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .footer-links a {
+            color: var(--dark-gray);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.2s;
+        }
+
+        .footer-links a:hover { color: var(--red); }
+
+        .copyright {
+            color: var(--dark-gray);
+            opacity: 0.6;
+            font-size: 0.85rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .menu-toggle {
+                display: flex;
+            }
+
+            .nav-links {
+                position: fixed;
+                top: 0;
+                right: -100%;
+                width: 70%;
+                max-width: 300px;
+                height: 100vh;
+                background: var(--white);
+                flex-direction: column;
+                padding: 5rem 2rem 2rem;
+                gap: 0;
+                box-shadow: -5px 0 30px rgba(0, 0, 0, 0.1);
+                transition: right 0.3s ease;
+            }
+
+            .nav-links.active {
+                right: 0;
+            }
+
+            .nav-links li {
+                border-bottom: 1px solid var(--mid-gray);
+            }
+
+            .nav-links a {
+                display: block;
+                padding: 1rem 0;
+                font-size: 1.1rem;
+            }
+
+            .flow-steps {
+                flex-direction: column;
+            }
+
+            .flow-arrow {
+                transform: rotate(90deg);
+            }
+        }
+
+        @media (max-width: 600px) {
+            .article-header {
+                padding: 7rem 5% 2rem;
+            }
+
+            footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">9 HIGH <span>STUDIOS</span> &#9830;</a>
+        <ul class="nav-links" id="navLinks">
+            <li><a href="index.html#product">Product</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#research">Research</a></li>
+            <li><a href="blog.html" style="color: var(--red);">Blog</a></li>
+            <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+        <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </nav>
+
+    <article>
+        <div class="article-header">
+            <a href="blog.html" class="back-link">&larr; Back to Blog</a>
+            <span class="section-label">Engineering &amp; Build Log</span>
+            <h1>No ETH Required: Gasless USDC Deposits Take Shape</h1>
+            <div class="article-meta-info">By Nine High Studios &middot; November 2026 &middot; 7 min read</div>
+            <div class="article-tags">
+                <span class="article-tag">Build Log</span>
+                <span class="article-tag">Deposits</span>
+                <span class="article-tag">Tournaments</span>
+                <span class="article-tag">Releases</span>
+            </div>
+        </div>
+
+        <div class="article-body">
+            <p class="lead">A contract, a relayer and a live function so a player can deposit USDC without holding ETH, plus late registration for multi-table tournaments and antes on the create form. Between <strong>16 and 22 November 2026</strong> we merged <strong>13 pull requests</strong> across the three Block 52 repositories, adding <strong>4,969 lines</strong> and removing <strong>1,578</strong>. The engine cut <strong>one release</strong> and the SDK <strong>one</strong>. The chain cut <strong>two</strong>, neither of them consensus-breaking.</p>
+
+            <h2>The scoreboard</h2>
+
+            <div class="stat-grid">
+                <div class="stat-card">
+                    <span class="stat-number">13</span>
+                    <span class="stat-label">Pull requests merged</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">6,547</span>
+                    <span class="stat-label">Lines changed</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">4,969</span>
+                    <span class="stat-label">Lines added</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">1,578</span>
+                    <span class="stat-label">Lines removed</span>
+                </div>
+            </div>
+
+            <p>The three repositories broke down like this:</p>
+
+            <ul>
+                <li><span class="repo-pill">UI</span> The client &mdash; <strong>5 PRs</strong>, 3,417 lines changed (2,292 added, 1,125 removed).</li>
+                <li><span class="repo-pill">PVM</span> The Poker Virtual Machine &mdash; <strong>6 PRs</strong>, 2,733 lines changed (2,282 added, 451 removed).</li>
+                <li><span class="repo-pill">Chain</span> The settlement chain &mdash; <strong>2 PRs</strong>, 397 lines changed (395 added, 2 removed).</li>
+            </ul>
+
+            <p>Generated files barely figure this week: two lines added and two removed in the multi-table golden corpus. Most of the UI's removed lines are utilities that moved into a shared package, covered below.</p>
+
+            <h2>Depositing without ETH</h2>
+
+            <p>Until now, putting USDC on Block 52 meant sending it to the bridge on Ethereum, and that meant holding ETH for gas. On 14 November we decided that EIP-3009 gasless deposits would replace the NOWPayments USDC path, with NOWPayments kept for BTC for now. Four of the engine repository's six pull requests this week were that work.</p>
+
+            <p><strong>The contract.</strong> <code>GaslessDepositor</code> takes a <code>ReceiveWithAuthorization</code> that the player signs in their wallet. A relayer submits it and pays the gas, and the USDC goes from the player straight into CosmosBridge, which emits its usual <code>Deposited</code> event. The chain needs no change. The Block 52 address being credited is committed into the signed nonce, so a relayer cannot take the same signature and credit someone else. The contract has no owner, no upgrade path and holds no balance.</p>
+
+            <p>It has 24 tests: a relayer cannot redirect the credit, change the amount, pull from another account or replay a signature, and expired windows, malformed receivers and contract wallets are all covered. We also checked that the tests bite. Removing the receiver binding fails seven or more of them. A fork test against real mainnet USDC confirmed the signed domain matches the token's and that replay and redirect both revert.</p>
+
+            <p>The fork also gave us an honest gas number: about <strong>276k</strong> for a first deposit and <strong>225k</strong> after that. The design had estimated 130k to 170k. The difference is CosmosBridge storing the receiver string for every deposit. At 10 gwei and $3,000 ETH that is roughly $6.75 a deposit, which is a cost we pay, so it sets the minimum deposit.</p>
+
+            <p><strong>The relayer.</strong> A second pull request added the endpoints that take a signed authorization and return a transaction hash, plus a status check. It uses its own ETH-only sponsor key, never the NOWPayments hot wallet. It checks the signature off-chain before any RPC call, runs a gas estimate first so a bad or used authorization never costs gas, sets a 5 USDC minimum, stops sponsoring above 30 gwei, and refuses when the sponsor wallet runs low. On a mainnet fork, a player holding <strong>0 ETH</strong> deposited 20 USDC and the bridge received it.</p>
+
+            <p>A third pull request moved the relayer into its own DigitalOcean function in the Block 52 team, so the sponsor key never sits beside the hot wallet. That function is live, with 0.01 ETH in its sponsor wallet as the hard cap on abuse. A fourth added the module to deploy the contract on mainnet, rehearsed on a fork.</p>
+
+            <p>What is not done yet: the contract's mainnet deploy is an owner action that none of these pull requests performs, a review of the contract is still open on the security checklist, and <strong>no real deposit has been sent yet</strong>. The next step is a small deposit from the desktop wallet with no ETH in it.</p>
+
+            <h2>Late registration for multi-table tournaments</h2>
+
+            <p>Last week's article ended with late registration on the list. The engine and SDK half merged this week. A tournament created with a late-registration level keeps registration open through the end of that blind level. A late entrant gets the full starting stack, and re-entry is refused. The prize pool and payouts are recomputed for the larger field, and every earlier bust moves one place down, since they finished below someone who entered after them.</p>
+
+            <p>Late entrants are seated only at a table boundary, like every other transfer: at the live table with the fewest players and a free seat, or at a new table when every table is full. Registration also closes at the first paid place, because a payout someone may already have claimed on chain must never change, and while the final table is forming. In the simulator, five late entrants joined a 20-entrant field and played to a winner with every existing invariant holding, and the run replays byte for byte.</p>
+
+            <p>The client added its half of the form: a late-registration field pre-filled with 15 levels, with a preview of the cut-off time, and a lobby line that reads "Late reg: until level N". None of this is live yet. The chain does not yet accept the setting or a registration once a tournament is running. That work is consensus-breaking and will need a halt. Engine v1.0.39 and SDK 1.26.0 carry the engine side, and the chain still pins v1.0.38.</p>
+
+            <h2>Antes on the create form</h2>
+
+            <p>The sit-and-go and tournament create form now has ante controls: on or off, the level they start at, and the size as a percentage of the big blind, with quick choices of 10%, 50% and 100%. The level preview shows the schedule before you create, the lobby row says "Antes from level N" or "No antes", and the table header shows the ante once it is active. Choosing a preset fills the controls from it, and the custom text and the controls stay in sync both ways.</p>
+
+            <p>The default is on from level 4 at 100% of the big blind. That follows from how the engine plays antes today: one big-blind ante, posted for the table by the player in the big blind. A 10% ante per player, as some sites run it, needs per-player ante posting in the engine, which isn't built.</p>
+
+            <h2>Smaller things</h2>
+
+            <ul>
+                <li><strong>Rebalancing notice.</strong> A table waiting for a rebalance used to look stalled. Players now see a small notice that the tables are being rebalanced, or that they are being moved to a named table, and it closes on its own when play resumes. Level breaks don't trigger it.</li>
+                <li><strong>A Blockchain Poker table.</strong> A fourth table appearance for blockchain.poker, which is built on Block 52, with its own felt, logo and card back. Building it turned up a memo bug that left opponents' cards on the old back after switching appearance.</li>
+                <li><strong>Shared helpers.</strong> The client's guards and a few utilities moved to the shared <code>@block52/ui-sdk</code> package, so the web and desktop apps stop keeping copies that drift. About 150 files changed their imports, and the four local files went, which is where most of the UI's removed lines came from.</li>
+                <li><strong>Release binaries.</strong> Each chain release now carries builds for macOS, Windows and linux/arm64, with a <code>SHA256SUMS</code> file signed by cosign and verified by the workflow itself. macOS and Windows code signing is still to come.</li>
+                <li><strong>Public gRPC.</strong> A script sets up the gRPC proxy on port 9443 for nodes whose NGINX predates it. It is the repeatable form of a fix we had already made by hand on node1. That opens the node's whole gRPC API, unauthenticated, as REST and RPC already are. Restricting it is still to do.</li>
+            </ul>
+
+            <h2>A rule we took back</h2>
+
+            <p>On 4 November we wrote that a player who sits out at a cash table owes the blinds they missed. This week we reverted that change. A returning player now posts one big blind, never a small blind, and nothing is posted dead. The revert changes the player data the chain settles, so it is consensus-breaking and reaches the chain only with the next engine pin and halt.</p>
+
+            <h2>Where that leaves it</h2>
+
+            <p>The gasless pieces are built and the relayer is running, but the first real deposit is still ahead of us. Next come that deposit, the contract review and deploy, the chain half of late registration behind a halt, and per-player antes in the engine.</p>
+
+            <div class="article-cta">
+                <h3>Want to build a poker platform?</h3>
+                <p>We build provably fair, real-money poker where every hand is shuffled by verifiable randomness and settled on a public blockchain. We'd love to hear about your project.</p>
+                <a href="contact.html" class="btn btn-primary">Get in Touch</a>
+            </div>
+
+        </div>
+    </article>
+
+    <footer>
+        <div class="footer-logo">9 HIGH <span>STUDIOS</span> &#9830;</div>
+        <ul class="footer-links">
+            <li><a href="index.html#product">Product</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#research">Research</a></li>
+            <li><a href="blog.html">Blog</a></li>
+            <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+        <span class="copyright">&copy; <span id="year"></span> 9 High Studios. All rights reserved.</span>
+    </footer>
+
+    <script>
+        // Dynamic year
+        document.getElementById('year').textContent = new Date().getFullYear();
+
+        // Mobile menu toggle
+        const menuToggle = document.getElementById('menuToggle');
+        const navLinks = document.getElementById('navLinks');
+
+        menuToggle.addEventListener('click', () => {
+            menuToggle.classList.toggle('active');
+            navLinks.classList.toggle('active');
+        });
+
+        navLinks.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => {
+                menuToggle.classList.remove('active');
+                navLinks.classList.remove('active');
+            });
+        });
+    </script>
+</body>
+</html>
