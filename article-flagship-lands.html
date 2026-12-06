@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Flagship Lands: A New Player App, and Deposits That Ride in the Block | 9 High Studios</title>
+    <meta name="description" content="A one-week build log across the Block 52 UI, Poker Virtual Machine and chain: 19 merged pull requests, the player app from the community fork merged into the main client, bridge deposits carried in the block, tournament re-entries and a rebuy window, and all-in equity in the Go engine.">
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="The Flagship Lands: A New Player App, and Deposits That Ride in the Block">
+    <meta property="og:description" content="The player app from the community fork merged into the main client, bridge deposits moved into the block so a node no longer needs Ethereum to follow the chain, and tournaments gained re-entries and a rebuy window.">
+    <meta property="og:image" content="https://ninehighstudios.com/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="canonical" href="https://ninehighstudios.com/article-flagship-lands.html">
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": "The Flagship Lands: A New Player App, and Deposits That Ride in the Block",
+        "description": "A one-week build log across the Block 52 UI, Poker Virtual Machine and chain: 19 merged pull requests, the player app from the community fork merged into the main client, bridge deposits carried in the block, tournament re-entries and a rebuy window, and all-in equity in the Go engine.",
+        "image": "https://ninehighstudios.com/og-image.png",
+        "datePublished": "2026-12-07",
+        "dateModified": "2026-12-07",
+        "url": "https://ninehighstudios.com/article-flagship-lands.html",
+        "mainEntityOfPage": { "@type": "WebPage", "@id": "https://ninehighstudios.com/article-flagship-lands.html" },
+        "author": { "@type": "Organization", "name": "9 High Studios", "url": "https://ninehighstudios.com" },
+        "publisher": {
+            "@type": "Organization",
+            "name": "9 High Studios",
+            "logo": { "@type": "ImageObject", "url": "https://ninehighstudios.com/og-image.png" }
+        }
+    }
+    </script>
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#9830;</text></svg>">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --white: #ffffff;
+            --off-white: #fafafa;
+            --light-gray: #f5f5f5;
+            --mid-gray: #e0e0e0;
+            --dark-gray: #333333;
+            --charcoal: #1a1a1a;
+            --red: #c41e3a;
+            --red-dark: #a01830;
+            --red-light: #e63950;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--white);
+            color: var(--charcoal);
+            line-height: 1.6;
+        }
+
+        /* Nav (matches main site) */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 1.5rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--mid-gray);
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--red);
+            text-decoration: none;
+            letter-spacing: 0.05em;
+        }
+
+        .logo span { color: var(--charcoal); font-weight: 300; }
+
+        .nav-links {
+            display: flex;
+            gap: 2.5rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--dark-gray);
+            text-decoration: none;
+            font-size: 0.95rem;
+            transition: color 0.2s;
+        }
+
+        .nav-links a:hover { color: var(--red); }
+
+        /* Mobile Menu */
+        .menu-toggle {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .menu-toggle span {
+            display: block;
+            width: 24px;
+            height: 2px;
+            background: var(--charcoal);
+            transition: all 0.3s ease;
+        }
+
+        .menu-toggle.active span:nth-child(1) {
+            transform: rotate(45deg) translate(5px, 5px);
+        }
+
+        .menu-toggle.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .menu-toggle.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(5px, -5px);
+        }
+
+        /* Article Header */
+        .article-header {
+            padding: 8rem 5% 3rem;
+            max-width: 720px;
+            margin: 0 auto;
+        }
+
+        .section-label {
+            color: var(--red);
+            font-size: 0.85rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            font-weight: 600;
+            display: block;
+            margin-bottom: 1rem;
+        }
+
+        .back-link {
+            display: inline-block;
+            color: var(--red);
+            text-decoration: none;
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+            transition: color 0.2s;
+        }
+
+        .back-link:hover {
+            color: var(--red-dark);
+        }
+
+        .article-header h1 {
+            font-size: clamp(2rem, 5vw, 2.75rem);
+            font-weight: 700;
+            color: var(--charcoal);
+            margin-bottom: 1rem;
+            line-height: 1.25;
+        }
+
+        .article-meta-info {
+            font-size: 0.85rem;
+            color: var(--dark-gray);
+            margin-bottom: 0.75rem;
+        }
+
+        .article-tags {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .article-tag {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            background: var(--light-gray);
+            border: 1px solid var(--mid-gray);
+            border-radius: 3px;
+            font-size: 0.75rem;
+            color: var(--dark-gray);
+        }
+
+        /* Article Body */
+        .article-body {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 0 5% 4rem;
+        }
+
+        .article-body h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--charcoal);
+            margin-top: 3rem;
+            margin-bottom: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--mid-gray);
+        }
+
+        .article-body h2:first-of-type {
+            border-top: none;
+            padding-top: 0;
+        }
+
+        .article-body h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--charcoal);
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .article-body p {
+            color: var(--dark-gray);
+            font-size: 1.05rem;
+            line-height: 1.8;
+            margin-bottom: 1.25rem;
+        }
+
+        .article-body strong {
+            color: var(--charcoal);
+        }
+
+        .article-body a {
+            color: var(--red);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        .article-body .btn-primary {
+            color: var(--white);
+            border-bottom: none;
+        }
+
+        .article-body a:hover {
+            border-bottom-color: var(--red);
+        }
+
+        .article-body ul, .article-body ol {
+            margin-bottom: 1.25rem;
+            padding-left: 1.5rem;
+        }
+
+        .article-body li {
+            color: var(--dark-gray);
+            font-size: 1.05rem;
+            line-height: 1.8;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Lead paragraph */
+        .lead {
+            font-size: 1.2rem !important;
+            color: var(--charcoal) !important;
+            font-weight: 400;
+            border-left: 3px solid var(--red);
+            padding-left: 1.5rem;
+            margin-bottom: 2rem !important;
+            line-height: 1.7 !important;
+        }
+
+        /* Code blocks */
+        .code-block {
+            background: #0d0d0d;
+            border-radius: 8px;
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'SF Mono', 'Consolas', 'Fira Code', monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+            border: 1px solid #333;
+        }
+
+        .code-block code {
+            color: #e0e0e0;
+        }
+
+        .code-comment { color: #6a9955; }
+        .code-keyword { color: var(--red-light); }
+        .code-string { color: #98c379; }
+        .code-number { color: #d19a66; }
+
+        /* Inline code */
+        .article-body code {
+            font-family: 'SF Mono', 'Consolas', 'Fira Code', monospace;
+            background: var(--light-gray);
+            padding: 0.15rem 0.4rem;
+            border-radius: 3px;
+            font-size: 0.9em;
+            color: var(--charcoal);
+        }
+
+        /* Callout / highlight box */
+        .callout {
+            background: var(--light-gray);
+            border-left: 4px solid var(--red);
+            padding: 1.5rem;
+            border-radius: 0 6px 6px 0;
+            margin-bottom: 1.5rem;
+        }
+
+        .callout p {
+            margin-bottom: 0 !important;
+            font-size: 1rem !important;
+        }
+
+        .callout strong {
+            color: var(--charcoal);
+        }
+
+        /* Month marker */
+        .month-tag {
+            display: inline-block;
+            font-size: 0.75rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: var(--red);
+            margin-bottom: 0.35rem;
+        }
+
+        /* Repo pills */
+        .repo-pill {
+            display: inline-block;
+            padding: 0.15rem 0.55rem;
+            background: var(--charcoal);
+            color: var(--white);
+            border-radius: 3px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            margin-right: 0.3rem;
+        }
+
+        /* Stat grid — live production metrics */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin: 2rem 0;
+        }
+        .stat-card {
+            background: var(--light-gray);
+            border: 1px solid var(--mid-gray);
+            border-radius: 6px;
+            padding: 1.5rem 1rem;
+            text-align: center;
+        }
+        .stat-card .stat-number {
+            display: block;
+            font-size: clamp(1.6rem, 4vw, 2.1rem);
+            font-weight: 700;
+            color: var(--red);
+            line-height: 1.1;
+        }
+        .stat-card .stat-label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--dark-gray);
+            margin-top: 0.5rem;
+            line-height: 1.3;
+        }
+        @media (max-width: 640px) {
+            .stat-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        /* Diagram / flow block */
+        .flow-block {
+            background: var(--charcoal);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .flow-block h4 {
+            color: var(--white);
+            font-size: 1rem;
+            margin-bottom: 1.5rem;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .flow-steps {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .flow-step {
+            background: #252525;
+            border: 1px solid #444;
+            border-radius: 6px;
+            padding: 0.75rem 1rem;
+            text-align: center;
+            min-width: 110px;
+        }
+
+        .flow-step strong {
+            display: block;
+            color: var(--white);
+            font-size: 0.8rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .flow-step span {
+            color: rgba(255,255,255,0.6);
+            font-size: 0.7rem;
+        }
+
+        .flow-arrow {
+            color: var(--red);
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        /* Article CTA */
+        .article-cta {
+            background: var(--charcoal);
+            border-radius: 12px;
+            padding: 2.5rem;
+            margin-top: 3rem;
+            text-align: center;
+        }
+
+        .article-cta h3 {
+            color: var(--white) !important;
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+            margin-top: 0 !important;
+        }
+
+        .article-cta p {
+            color: rgba(255,255,255,0.7) !important;
+            font-size: 1rem !important;
+            margin-bottom: 1.5rem !important;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .btn {
+            padding: 1rem 2.5rem;
+            font-size: 1rem;
+            text-decoration: none;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: var(--red);
+            color: var(--white);
+            font-weight: 600;
+        }
+
+        .btn-primary:hover {
+            background: var(--red-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(196, 30, 58, 0.3);
+        }
+
+        /* Footer */
+        footer {
+            padding: 3rem 5%;
+            background: var(--white);
+            border-top: 1px solid var(--mid-gray);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .footer-logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--red);
+        }
+
+        .footer-logo span { color: var(--charcoal); font-weight: 300; }
+
+        .footer-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .footer-links a {
+            color: var(--dark-gray);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.2s;
+        }
+
+        .footer-links a:hover { color: var(--red); }
+
+        .copyright {
+            color: var(--dark-gray);
+            opacity: 0.6;
+            font-size: 0.85rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .menu-toggle {
+                display: flex;
+            }
+
+            .nav-links {
+                position: fixed;
+                top: 0;
+                right: -100%;
+                width: 70%;
+                max-width: 300px;
+                height: 100vh;
+                background: var(--white);
+                flex-direction: column;
+                padding: 5rem 2rem 2rem;
+                gap: 0;
+                box-shadow: -5px 0 30px rgba(0, 0, 0, 0.1);
+                transition: right 0.3s ease;
+            }
+
+            .nav-links.active {
+                right: 0;
+            }
+
+            .nav-links li {
+                border-bottom: 1px solid var(--mid-gray);
+            }
+
+            .nav-links a {
+                display: block;
+                padding: 1rem 0;
+                font-size: 1.1rem;
+            }
+
+            .flow-steps {
+                flex-direction: column;
+            }
+
+            .flow-arrow {
+                transform: rotate(90deg);
+            }
+        }
+
+        @media (max-width: 600px) {
+            .article-header {
+                padding: 7rem 5% 2rem;
+            }
+
+            footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">9 HIGH <span>STUDIOS</span> &#9830;</a>
+        <ul class="nav-links" id="navLinks">
+            <li><a href="index.html#product">Product</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#research">Research</a></li>
+            <li><a href="blog.html" style="color: var(--red);">Blog</a></li>
+            <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+        <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </nav>
+
+    <article>
+        <div class="article-header">
+            <a href="blog.html" class="back-link">&larr; Back to Blog</a>
+            <span class="section-label">Engineering &amp; Build Log</span>
+            <h1>The Flagship Lands: A New Player App, and Deposits That Ride in the Block</h1>
+            <div class="article-meta-info">By Nine High Studios &middot; December 2026 &middot; 7 min read</div>
+            <div class="article-tags">
+                <span class="article-tag">Build Log</span>
+                <span class="article-tag">Player App</span>
+                <span class="article-tag">Bridge</span>
+                <span class="article-tag">Tournaments</span>
+            </div>
+        </div>
+
+        <div class="article-body">
+            <p class="lead">The player app from the community fork merged into the main client, bridge deposits moved into the block so a node no longer needs Ethereum to follow the chain, and tournaments gained re-entries and a rebuy window. Between <strong>30 November and 6 December 2026</strong> we merged <strong>19 pull requests</strong> across the three Block 52 repositories, adding <strong>85,739 lines</strong> and removing <strong>2,568</strong>. The engine cut <strong>one release</strong> and the SDK <strong>two</strong>. The chain cut <strong>three</strong>, two of them consensus-breaking.</p>
+
+            <h2>The scoreboard</h2>
+
+            <div class="stat-grid">
+                <div class="stat-card">
+                    <span class="stat-number">19</span>
+                    <span class="stat-label">Pull requests merged</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">88,307</span>
+                    <span class="stat-label">Lines changed</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">85,739</span>
+                    <span class="stat-label">Lines added</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">2,568</span>
+                    <span class="stat-label">Lines removed</span>
+                </div>
+            </div>
+
+            <p>The three repositories broke down like this:</p>
+
+            <ul>
+                <li><span class="repo-pill">UI</span> The client &mdash; <strong>3 PRs</strong>, 67,231 lines changed (65,854 added, 1,377 removed).</li>
+                <li><span class="repo-pill">PVM</span> The Poker Virtual Machine &mdash; <strong>13 PRs</strong>, 18,283 lines changed (18,204 added, 79 removed).</li>
+                <li><span class="repo-pill">Chain</span> The settlement chain &mdash; <strong>3 PRs</strong>, 2,793 lines changed (1,681 added, 1,112 removed).</li>
+            </ul>
+
+            <p>Two caveats on those numbers. In the engine repository, 14,402 of the added lines are two generated golden corpora for the new equity and hand-wording code, so the totals without generated files are 71,335 added and 2,564 removed. And almost all of the UI's lines are one pull request, the player app below, a large share of which is translation tables and table-skin stylesheets.</p>
+
+            <h2>The player app comes home</h2>
+
+            <p>The biggest change of the week is one pull request. The player app built on the <code>Dzeezbtc/ui</code> fork merged into the main client, 488 files of it, so the work that has been running on the fork's demo site now sits on <code>main</code>. It was merged against everything main had gained in the meantime, including last week's headless <code>@block52/poker-ui-core</code> package.</p>
+
+            <p><strong>The look.</strong> <strong>Block52 Flagship</strong> becomes the default: a new lobby, violet inner pages and the Flagship table. The old look stays as <strong>Traditional</strong>, with a switch in the header. The table picker now holds Flagship, Chip and a Chair, two 3D skins built on three.js (Bad Beat and Maison 52), and main's Blockchain Poker look, and a <code>?style=</code> parameter on a table link opens straight into a skin. The lobby shows tables as pictures of the felt, grouped by game.</p>
+
+            <p><strong>At the table</strong>, the headline is multi-tabling: several tables live at once, each with its own state and its own submissions, and on a phone or tablet you swipe between them. Chips now slide to the bet spot and sweep into the pot, and the sweep is skipped when main's closing-bet collection has already moved them, so nothing moves twice. Players get chat bubbles, notes and tags, and the app now speaks 23 languages.</p>
+
+            <p><strong>New pages</strong> include the wallet, your hands, players, a block explorer, nodes, an FAQ and a page called "Is the deck fair?". That page, a shield in the Flagship skins and a Verify button on your hands use the fork's fuller fairness check, which verifies the ECVRF proof and the shuffle against the chain's test vectors and real mainnet hands. The check main already had is unchanged, and folding the two into one is a follow-up.</p>
+
+            <p>The merge kept main's rules: fork imports moved onto the shared packages and the guard check is clean. Before merging, 291 test suites and 3,694 tests passed, and 51 end-to-end specs passed against the stub. The fork's Circle screens are not in it; they wait until the Circle service runs on Block 52.</p>
+
+            <h2>Deposits travel in the block</h2>
+
+            <p>The most important chain change this week is smaller and consensus-breaking. Until now, every 50 blocks each node asked <strong>its own Ethereum RPC</strong> which deposits the bridge contract held, and minted them in <code>EndBlock</code>. That had three failure modes. A read-only node without an RPC, such as the desktop app's, minted nothing where the validators minted and forked at the first deposit; one desktop node stopped exactly that way. An RPC alone wasn't enough either, because the replay key used a contract address read-only nodes leave empty. And a validator whose RPC failed panicked, which with three validators halts the chain.</p>
+
+            <p>Now the proposer reads the deposits when it pins the Ethereum height, at most 20 in a block and strictly in sequence, and carries them in the block. Each voting validator checks them against its own view of Ethereum, and the check fails closed: a validator that can't verify votes against the proposal, which costs a round rather than halting the chain. Every node then credits exactly the list the block carries, without reading Ethereum or its own config. <code>EndBlock</code> no longer touches Ethereum at all. A block that mints needs more than two-thirds of the voting power to have confirmed its deposits.</p>
+
+            <p>On a devnet of three validators, a fake Ethereum and a fourth node set up like the desktop app's, the old binary forked the fourth node at the first deposit, while the new one kept all four on the same app hash. With one validator's RPC down, the old binary halted the chain; the new one committed blocks without the deposit, waited while only two of three validators could confirm it, and credited it on all four nodes once the RPC came back. That is a devnet result. The change shipped as chain <strong>v0.1.213</strong>. Validators keep their Ethereum settings; full nodes, including the desktop app's, need none.</p>
+
+            <h2>Re-entries and a rebuy window</h2>
+
+            <p>Late registration reached the chain last week. This week tournaments gained the next piece: a player who busts can buy back in. With re-entries enabled, a busted player pays the buy-in again, gets a fresh starting stack and is seated like a late entrant. Each re-entry adds a full entry to the prize pool and the payouts resize, the busted result is kept and moves down a place like any earlier bust, and a re-entry doesn't count against the field cap. Without the option, tournaments stay freezeouts. This engine change came from the same contributor as the player app.</p>
+
+            <p>A stacked change adds <code>rebuyUntilLevel</code>, a rebuy window separate from late registration, so rebuys can stay open after late registration closes or close before it. Rebuy cost and chips stay equal to the buy-in and starting stack for now; making them configurable would break the payout code's assumption of a uniform buy-in on a money path, so that is a deliberate follow-up.</p>
+
+            <p>Both reached every layer within the week: engine <strong>v1.0.40</strong>, the SDK's create path, and the chain's <code>MsgCreateTournament</code>, released as chain <strong>v0.1.215</strong> behind a coordinated halt. The chain needed no new money flow, because its register path already dry-runs the engine's late entry and collects the full buy-in. SDK <strong>1.28.0</strong> was tagged after the SDK change merged.</p>
+
+            <p>One fix belongs here too. The client's create form showed a late-registration field defaulting to 15 levels but never sent it, so every tournament created from the UI had late registration off. It is sent now. Tournaments already on mainnet keep the setting they were created with.</p>
+
+            <h2>All-in equity in the Go engine</h2>
+
+            <p>The engine gained <code>CalculateEquity</code>: each hand's share of the pot when the rest of the board is dealt from the unseen cards, for Hold'em and Omaha, two to ten hands, with dead cards. It scores every runout with the same showdown functions the engine uses, so it can't disagree about who wins. It enumerates exactly up to 50,000 runouts and samples beyond that with a seed the caller must supply. A second commit ported the SDK's hand wording, such as "Full House, Eights over Sevens". Both are presentation only; nothing consensus reads them. The two golden corpora check them against SDK 1.27.0: 21 equity spots, which agree within sampling error, and 660 hand descriptions, which match exactly.</p>
+
+            <h2>Smaller things</h2>
+
+            <ul>
+                <li><strong>Club mode for bots.</strong> The Go bot and the Telegram bot manager can now play as accounts in the centralised club, signing through its custodial signer instead of holding keys, and <code>/newclubbot</code> creates one.</li>
+                <li><strong>Zero-knowledge shuffle design.</strong> A design record, docs only, recommends one player and one validator shuffling each hand with ElGamal re-encryption and a Groth16 proof, which measured about 14 times faster to prove than PLONK, and a multi-party ceremony before mainnet. Four decisions are still open, including what happens when a shuffler stalls after betting has opened.</li>
+                <li><strong>SDK exports.</strong> The REST response types, the tournament queries among them, were missing from the SDK's root. <strong>SDK 1.27.1</strong> exports them.</li>
+                <li><strong>Publishing.</strong> Publishing the SDK to npm with a token had been failing, so 1.27.1 and 1.28.0 had not reached npm. The workflow now uses npm Trusted Publishing, which needs a one-time setup on npm before those releases go out.</li>
+                <li><strong>Explainer videos.</strong> All three repositories now require a short animated explainer at the top of any complex pull request. Two of this week's engine changes already carry one.</li>
+            </ul>
+
+            <h2>Where that leaves it</h2>
+
+            <p>The player app is on <code>main</code>, deposits no longer depend on every node's Ethereum view, and tournaments can take re-entries and rebuys at every layer. Next are a real late entry and re-entry in a running tournament on mainnet, folding the two fairness checks into one, the SDK's first Trusted Publishing release, and the open decisions in the zero-knowledge shuffle design.</p>
+
+            <div class="article-cta">
+                <h3>Want to build a poker platform?</h3>
+                <p>We build provably fair, real-money poker where every hand is shuffled by verifiable randomness and settled on a public blockchain. We'd love to hear about your project.</p>
+                <a href="contact.html" class="btn btn-primary">Get in Touch</a>
+            </div>
+
+        </div>
+    </article>
+
+    <footer>
+        <div class="footer-logo">9 HIGH <span>STUDIOS</span> &#9830;</div>
+        <ul class="footer-links">
+            <li><a href="index.html#product">Product</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#research">Research</a></li>
+            <li><a href="blog.html">Blog</a></li>
+            <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+        <span class="copyright">&copy; <span id="year"></span> 9 High Studios. All rights reserved.</span>
+    </footer>
+
+    <script>
+        // Dynamic year
+        document.getElementById('year').textContent = new Date().getFullYear();
+
+        // Mobile menu toggle
+        const menuToggle = document.getElementById('menuToggle');
+        const navLinks = document.getElementById('navLinks');
+
+        menuToggle.addEventListener('click', () => {
+            menuToggle.classList.toggle('active');
+            navLinks.classList.toggle('active');
+        });
+
+        navLinks.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => {
+                menuToggle.classList.remove('active');
+                navLinks.classList.remove('active');
+            });
+        });
+    </script>
+</body>
+</html>
