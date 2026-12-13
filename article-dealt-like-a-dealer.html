@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dealt Like a Dealer: A Week on the Flagship Table | 9 High Studios</title>
+    <meta name="description" content="A one-week build log across the Block 52 UI, Poker Virtual Machine and chain: 19 merged pull requests, all in the client, with the Flagship table dealing the board like a dealer, antes before the blinds, 60 fps, a step-by-step create-table card and tournament rebuy controls.">
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="Dealt Like a Dealer: A Week on the Flagship Table">
+    <meta property="og:description" content="With the engine and the chain quiet, the week went to the client: the Flagship table now deals the board like a live dealer, posts antes before the blinds, runs at 60 frames a second, and building a new table takes one tap per step.">
+    <meta property="og:image" content="https://ninehighstudios.com/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="canonical" href="https://ninehighstudios.com/article-dealt-like-a-dealer.html">
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": "Dealt Like a Dealer: A Week on the Flagship Table",
+        "description": "A one-week build log across the Block 52 UI, Poker Virtual Machine and chain: 19 merged pull requests, all in the client, with the Flagship table dealing the board like a dealer, antes before the blinds, 60 fps, a step-by-step create-table card and tournament rebuy controls.",
+        "image": "https://ninehighstudios.com/og-image.png",
+        "datePublished": "2026-12-14",
+        "dateModified": "2026-12-14",
+        "url": "https://ninehighstudios.com/article-dealt-like-a-dealer.html",
+        "mainEntityOfPage": { "@type": "WebPage", "@id": "https://ninehighstudios.com/article-dealt-like-a-dealer.html" },
+        "author": { "@type": "Organization", "name": "9 High Studios", "url": "https://ninehighstudios.com" },
+        "publisher": {
+            "@type": "Organization",
+            "name": "9 High Studios",
+            "logo": { "@type": "ImageObject", "url": "https://ninehighstudios.com/og-image.png" }
+        }
+    }
+    </script>
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#9830;</text></svg>">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --white: #ffffff;
+            --off-white: #fafafa;
+            --light-gray: #f5f5f5;
+            --mid-gray: #e0e0e0;
+            --dark-gray: #333333;
+            --charcoal: #1a1a1a;
+            --red: #c41e3a;
+            --red-dark: #a01830;
+            --red-light: #e63950;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--white);
+            color: var(--charcoal);
+            line-height: 1.6;
+        }
+
+        /* Nav (matches main site) */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 1.5rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--mid-gray);
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--red);
+            text-decoration: none;
+            letter-spacing: 0.05em;
+        }
+
+        .logo span { color: var(--charcoal); font-weight: 300; }
+
+        .nav-links {
+            display: flex;
+            gap: 2.5rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--dark-gray);
+            text-decoration: none;
+            font-size: 0.95rem;
+            transition: color 0.2s;
+        }
+
+        .nav-links a:hover { color: var(--red); }
+
+        /* Mobile Menu */
+        .menu-toggle {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .menu-toggle span {
+            display: block;
+            width: 24px;
+            height: 2px;
+            background: var(--charcoal);
+            transition: all 0.3s ease;
+        }
+
+        .menu-toggle.active span:nth-child(1) {
+            transform: rotate(45deg) translate(5px, 5px);
+        }
+
+        .menu-toggle.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .menu-toggle.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(5px, -5px);
+        }
+
+        /* Article Header */
+        .article-header {
+            padding: 8rem 5% 3rem;
+            max-width: 720px;
+            margin: 0 auto;
+        }
+
+        .section-label {
+            color: var(--red);
+            font-size: 0.85rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            font-weight: 600;
+            display: block;
+            margin-bottom: 1rem;
+        }
+
+        .back-link {
+            display: inline-block;
+            color: var(--red);
+            text-decoration: none;
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+            transition: color 0.2s;
+        }
+
+        .back-link:hover {
+            color: var(--red-dark);
+        }
+
+        .article-header h1 {
+            font-size: clamp(2rem, 5vw, 2.75rem);
+            font-weight: 700;
+            color: var(--charcoal);
+            margin-bottom: 1rem;
+            line-height: 1.25;
+        }
+
+        .article-meta-info {
+            font-size: 0.85rem;
+            color: var(--dark-gray);
+            margin-bottom: 0.75rem;
+        }
+
+        .article-tags {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .article-tag {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            background: var(--light-gray);
+            border: 1px solid var(--mid-gray);
+            border-radius: 3px;
+            font-size: 0.75rem;
+            color: var(--dark-gray);
+        }
+
+        /* Article Body */
+        .article-body {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 0 5% 4rem;
+        }
+
+        .article-body h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--charcoal);
+            margin-top: 3rem;
+            margin-bottom: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--mid-gray);
+        }
+
+        .article-body h2:first-of-type {
+            border-top: none;
+            padding-top: 0;
+        }
+
+        .article-body h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--charcoal);
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .article-body p {
+            color: var(--dark-gray);
+            font-size: 1.05rem;
+            line-height: 1.8;
+            margin-bottom: 1.25rem;
+        }
+
+        .article-body strong {
+            color: var(--charcoal);
+        }
+
+        .article-body a {
+            color: var(--red);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        .article-body .btn-primary {
+            color: var(--white);
+            border-bottom: none;
+        }
+
+        .article-body a:hover {
+            border-bottom-color: var(--red);
+        }
+
+        .article-body ul, .article-body ol {
+            margin-bottom: 1.25rem;
+            padding-left: 1.5rem;
+        }
+
+        .article-body li {
+            color: var(--dark-gray);
+            font-size: 1.05rem;
+            line-height: 1.8;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Lead paragraph */
+        .lead {
+            font-size: 1.2rem !important;
+            color: var(--charcoal) !important;
+            font-weight: 400;
+            border-left: 3px solid var(--red);
+            padding-left: 1.5rem;
+            margin-bottom: 2rem !important;
+            line-height: 1.7 !important;
+        }
+
+        /* Code blocks */
+        .code-block {
+            background: #0d0d0d;
+            border-radius: 8px;
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'SF Mono', 'Consolas', 'Fira Code', monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+            border: 1px solid #333;
+        }
+
+        .code-block code {
+            color: #e0e0e0;
+        }
+
+        .code-comment { color: #6a9955; }
+        .code-keyword { color: var(--red-light); }
+        .code-string { color: #98c379; }
+        .code-number { color: #d19a66; }
+
+        /* Inline code */
+        .article-body code {
+            font-family: 'SF Mono', 'Consolas', 'Fira Code', monospace;
+            background: var(--light-gray);
+            padding: 0.15rem 0.4rem;
+            border-radius: 3px;
+            font-size: 0.9em;
+            color: var(--charcoal);
+        }
+
+        /* Callout / highlight box */
+        .callout {
+            background: var(--light-gray);
+            border-left: 4px solid var(--red);
+            padding: 1.5rem;
+            border-radius: 0 6px 6px 0;
+            margin-bottom: 1.5rem;
+        }
+
+        .callout p {
+            margin-bottom: 0 !important;
+            font-size: 1rem !important;
+        }
+
+        .callout strong {
+            color: var(--charcoal);
+        }
+
+        /* Month marker */
+        .month-tag {
+            display: inline-block;
+            font-size: 0.75rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: var(--red);
+            margin-bottom: 0.35rem;
+        }
+
+        /* Repo pills */
+        .repo-pill {
+            display: inline-block;
+            padding: 0.15rem 0.55rem;
+            background: var(--charcoal);
+            color: var(--white);
+            border-radius: 3px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            margin-right: 0.3rem;
+        }
+
+        /* Stat grid — live production metrics */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin: 2rem 0;
+        }
+        .stat-card {
+            background: var(--light-gray);
+            border: 1px solid var(--mid-gray);
+            border-radius: 6px;
+            padding: 1.5rem 1rem;
+            text-align: center;
+        }
+        .stat-card .stat-number {
+            display: block;
+            font-size: clamp(1.6rem, 4vw, 2.1rem);
+            font-weight: 700;
+            color: var(--red);
+            line-height: 1.1;
+        }
+        .stat-card .stat-label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--dark-gray);
+            margin-top: 0.5rem;
+            line-height: 1.3;
+        }
+        @media (max-width: 640px) {
+            .stat-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        /* Diagram / flow block */
+        .flow-block {
+            background: var(--charcoal);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .flow-block h4 {
+            color: var(--white);
+            font-size: 1rem;
+            margin-bottom: 1.5rem;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .flow-steps {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .flow-step {
+            background: #252525;
+            border: 1px solid #444;
+            border-radius: 6px;
+            padding: 0.75rem 1rem;
+            text-align: center;
+            min-width: 110px;
+        }
+
+        .flow-step strong {
+            display: block;
+            color: var(--white);
+            font-size: 0.8rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .flow-step span {
+            color: rgba(255,255,255,0.6);
+            font-size: 0.7rem;
+        }
+
+        .flow-arrow {
+            color: var(--red);
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        /* Article CTA */
+        .article-cta {
+            background: var(--charcoal);
+            border-radius: 12px;
+            padding: 2.5rem;
+            margin-top: 3rem;
+            text-align: center;
+        }
+
+        .article-cta h3 {
+            color: var(--white) !important;
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+            margin-top: 0 !important;
+        }
+
+        .article-cta p {
+            color: rgba(255,255,255,0.7) !important;
+            font-size: 1rem !important;
+            margin-bottom: 1.5rem !important;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .btn {
+            padding: 1rem 2.5rem;
+            font-size: 1rem;
+            text-decoration: none;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: var(--red);
+            color: var(--white);
+            font-weight: 600;
+        }
+
+        .btn-primary:hover {
+            background: var(--red-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(196, 30, 58, 0.3);
+        }
+
+        /* Footer */
+        footer {
+            padding: 3rem 5%;
+            background: var(--white);
+            border-top: 1px solid var(--mid-gray);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .footer-logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--red);
+        }
+
+        .footer-logo span { color: var(--charcoal); font-weight: 300; }
+
+        .footer-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .footer-links a {
+            color: var(--dark-gray);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.2s;
+        }
+
+        .footer-links a:hover { color: var(--red); }
+
+        .copyright {
+            color: var(--dark-gray);
+            opacity: 0.6;
+            font-size: 0.85rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .menu-toggle {
+                display: flex;
+            }
+
+            .nav-links {
+                position: fixed;
+                top: 0;
+                right: -100%;
+                width: 70%;
+                max-width: 300px;
+                height: 100vh;
+                background: var(--white);
+                flex-direction: column;
+                padding: 5rem 2rem 2rem;
+                gap: 0;
+                box-shadow: -5px 0 30px rgba(0, 0, 0, 0.1);
+                transition: right 0.3s ease;
+            }
+
+            .nav-links.active {
+                right: 0;
+            }
+
+            .nav-links li {
+                border-bottom: 1px solid var(--mid-gray);
+            }
+
+            .nav-links a {
+                display: block;
+                padding: 1rem 0;
+                font-size: 1.1rem;
+            }
+
+            .flow-steps {
+                flex-direction: column;
+            }
+
+            .flow-arrow {
+                transform: rotate(90deg);
+            }
+        }
+
+        @media (max-width: 600px) {
+            .article-header {
+                padding: 7rem 5% 2rem;
+            }
+
+            footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">9 HIGH <span>STUDIOS</span> &#9830;</a>
+        <ul class="nav-links" id="navLinks">
+            <li><a href="index.html#product">Product</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#research">Research</a></li>
+            <li><a href="blog.html" style="color: var(--red);">Blog</a></li>
+            <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+        <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </nav>
+
+    <article>
+        <div class="article-header">
+            <a href="blog.html" class="back-link">&larr; Back to Blog</a>
+            <span class="section-label">Engineering &amp; Build Log</span>
+            <h1>Dealt Like a Dealer: A Week on the Flagship Table</h1>
+            <div class="article-meta-info">By Nine High Studios &middot; December 2026 &middot; 6 min read</div>
+            <div class="article-tags">
+                <span class="article-tag">Build Log</span>
+                <span class="article-tag">Player App</span>
+                <span class="article-tag">Animation</span>
+                <span class="article-tag">Performance</span>
+            </div>
+        </div>
+
+        <div class="article-body">
+            <p class="lead">With the engine and the chain quiet, the week went to the client: the Flagship table now deals the board like a live dealer, posts antes before the blinds, runs at 60 frames a second, and building a new table takes one tap per step. Between <strong>7 December and 13 December 2026</strong> we merged <strong>19 pull requests</strong>, adding <strong>5,656 lines</strong> and removing <strong>1,519</strong>. Every one of them was in the client. The Poker Virtual Machine and the chain merged nothing, and none of the three repositories cut a release.</p>
+
+            <h2>The scoreboard</h2>
+
+            <div class="stat-grid">
+                <div class="stat-card">
+                    <span class="stat-number">19</span>
+                    <span class="stat-label">Pull requests merged</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">7,175</span>
+                    <span class="stat-label">Lines changed</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">5,656</span>
+                    <span class="stat-label">Lines added</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number">1,519</span>
+                    <span class="stat-label">Lines removed</span>
+                </div>
+            </div>
+
+            <p>The three repositories broke down like this:</p>
+
+            <ul>
+                <li><span class="repo-pill">UI</span> The client &mdash; <strong>19 PRs</strong>, 7,175 lines changed (5,656 added, 1,519 removed).</li>
+                <li><span class="repo-pill">PVM</span> The Poker Virtual Machine &mdash; <strong>0 PRs</strong>, no changes this week.</li>
+                <li><span class="repo-pill">Chain</span> The settlement chain &mdash; <strong>0 PRs</strong>, no changes this week.</li>
+            </ul>
+
+            <p>Generated files barely figure this week: a lockfile accounts for 32 added lines and 7 removed, so the totals without it are 5,624 and 1,512.</p>
+
+            <p>Last week the player app from the community fork merged into the main client and made <strong>Block52 Flagship</strong> the default look. This week was the follow-through: most of the pull requests are fixes and refinements to that table. No single change dominates, so this is a week of many small things, and we have kept it that way below.</p>
+
+            <h2>The board is dealt the way a dealer deals it</h2>
+
+            <p>On the Flagship skin the flop used to drop in face up, one card after another. Now all three cards land as one face-down pile on the first spot, fan out to their places together, and turn over left to right. The turn and river each land face down on their own spot and then turn. The first version flipped the flop right to left; a follow-up the same week reversed it, slowed the fan to 540 ms so the three cards spread together, and hinged every flip on the card's left edge, the way a dealer rolls a card.</p>
+
+            <p>The timing matters because the client paces every street through its message bus, which waits up to 1,600 ms for a street's animation before moving on. The flop now finishes in 1,560 ms, inside that budget, so the speed of a hand is unchanged. Other skins keep the old deal, and reduced-motion settings turn the new one off.</p>
+
+            <h2>Antes first, then the blinds</h2>
+
+            <p>Players said the ante animation felt jerky. Watched frame by frame on a 6-max sit-and-go, it did five things wrong: chips popped in, paused for 150 ms and zipped off, flew to the centre of the felt rather than the pot, the pot number jumped before any chip moved, and the blinds' antes landed on top of their blinds so a bet read "25100".</p>
+
+            <p>It is now one move in three steps: each ante slides out from the player, waits a beat on the bet spot, and glides into the pot pill itself, and the pot's number waits until the chips arrive. The order changed too. The engine posts the small blind on its own and the big blind together with every ante in a later update, about 3.5 seconds later at the test table, so the table used to show the small blind, a pause, then everything else at once. When a table has antes, the client now holds the posted blinds back until the antes have landed, then slides out the small blind and the big blind 220 ms after it. A table opened mid-hand shows the blinds as they are.</p>
+
+            <h2>Frames per second</h2>
+
+            <p>Two measurements stand out. The Flagship table's turning rim light repainted its gradient ring, mask and shadow on every frame, which held the whole page at <strong>28 fps</strong>. It now turns in small steps, five moves a second, and the page runs at <strong>60 fps</strong>, with the slowest 5% of frames down from 75 ms to 17.7 ms. A still frame looks the same.</p>
+
+            <p>The table chat got the same treatment. It is taller, see-through so the player about to act stays visible, and draws its stickers a batch at a time. The first open of the panel went from 150 to 460 ms down to 19 to 27 ms on a production build. Both are measurements from a local table.</p>
+
+            <h2>Creating a table, one step at a time</h2>
+
+            <p>Create New Table was one long form of dropdowns and number inputs. It is now a card in the Flagship look that shows one step at a time, answered with pills and bubbles, with no number inputs and no Next button: tapping an answer moves on, a back arrow steps back, and a "Ready to deal" summary ends it. The steps follow the game type, so cash tables ask for stakes, seats and buy-in, and tournaments add the start time, minimum players and late registration. Antes are offered as what the engine actually plays, a big blind ante from a chosen level. What the card sends to the chain is unchanged. While it is open the lobby's animated background pauses, which took the worst frame from 83 ms to 17 ms.</p>
+
+            <p>The same form gained <strong>rebuy controls</strong> for last week's tournament re-entries: an Allow rebuys switch, off by default, a maximum number of rebuys per player, and the blind level rebuys stay open until. A busted player now sees a <strong>Rebuy</strong> button on the result card, which registers them again through the same path a late entrant uses. Until the published SDK carries these fields the client sends them itself, and the button shows on any busted finish, with the chain refusing it once the window has closed.</p>
+
+            <h2>At the table</h2>
+
+            <ul>
+                <li><strong>Top-ups.</strong> A chip button in the table's top tools opens a Top up panel with an amount box, a MAX button and a slider. The engine only accepts a top-up when you are out of the hand, so one asked for mid-hand waits and goes through when you fold or the hand ends, never past the max buy-in. An auto top-up tick uses the existing auto re-buy.</li>
+                <li><strong>Preferred seat.</strong> On desktop you pick one of nine spots and every table turns so you sit there. Phones always seat you at 6 o'clock.</li>
+                <li><strong>Layout.</strong> The Flagship phone table now fits under the top bar, other players' cards are 5% bigger, and the table chat is off on phones until a phone design for it exists. On desktop your plate is one box with the turn clock inside it, action pills name the move without the amount, the winner's WINS box is gone, the sit-out boxes moved to the top-left corner, and seats and bets were nudged so nothing sits on the wordmark or in the pot.</li>
+                <li><strong>Flagship touches.</strong> The rising win amount, the hole cards in the table pills and bubbles, and the sit-and-go join card all now match the Flagship look. The join card is one compact card with a single "Take my seat" button.</li>
+            </ul>
+
+            <h2>Elsewhere in the client</h2>
+
+            <ul>
+                <li><strong>Wallet import.</strong> The wallet page has an "Import a Block52 wallet" tile. If the wallet already on the device has ever held or moved money, it warns you to write down that recovery phrase first. Crypto deposits gained a tap-to-copy amount.</li>
+                <li><strong>Lobby and welcome.</strong> Cash stakes show their max buy-in in poker shorthand, such as 100NL, the game-type tabs show one screen at a time, and the welcome screen offers two choices: a fresh wallet, or one you already have.</li>
+                <li><strong>Player awards.</strong> The awards page now reads from the indexer's GraphQL API in pages of 1,000 rows instead of fetching every wallet's history four wallets at a time. It is the first of six steps, and it needs the indexer API key in the build; it was tested against mocks, not yet the live indexer.</li>
+            </ul>
+
+            <h2>Where that leaves it</h2>
+
+            <p>A week of polish on the table players see first, with the engine and the chain unchanged. Next are the SDK release that carries the rebuy fields, so the client can stop sending them itself and hide the Rebuy button when a tournament has none, the remaining steps of the awards move, and a chat designed for the phone.</p>
+            <div class="article-cta">
+                <h3>Want to build a poker platform?</h3>
+                <p>We build provably fair, real-money poker where every hand is shuffled by verifiable randomness and settled on a public blockchain. We'd love to hear about your project.</p>
+                <a href="contact.html" class="btn btn-primary">Get in Touch</a>
+            </div>
+
+        </div>
+    </article>
+
+    <footer>
+        <div class="footer-logo">9 HIGH <span>STUDIOS</span> &#9830;</div>
+        <ul class="footer-links">
+            <li><a href="index.html#product">Product</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#research">Research</a></li>
+            <li><a href="blog.html">Blog</a></li>
+            <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+        <span class="copyright">&copy; <span id="year"></span> 9 High Studios. All rights reserved.</span>
+    </footer>
+
+    <script>
+        // Dynamic year
+        document.getElementById('year').textContent = new Date().getFullYear();
+
+        // Mobile menu toggle
+        const menuToggle = document.getElementById('menuToggle');
+        const navLinks = document.getElementById('navLinks');
+
+        menuToggle.addEventListener('click', () => {
+            menuToggle.classList.toggle('active');
+            navLinks.classList.toggle('active');
+        });
+
+        navLinks.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => {
+                menuToggle.classList.remove('active');
+                navLinks.classList.remove('active');
+            });
+        });
+    </script>
+</body>
+</html>
